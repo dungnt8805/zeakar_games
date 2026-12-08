@@ -19,3 +19,7 @@ Các câu viết theo điều kiện (“nếu có”) vì ở thời điểm n�
 ## Xác minh
 
 `npm run sync:policies` sinh đủ 49 tài liệu; `npm run verify` đạt (hash, archive, 7 URL, 78 ảnh, 7 ngôn ngữ). Verifier kiểm thêm cho Aster: ngày 2026-12-08, “App Store”, “Game Center”, “App Tracking Transparency”, “IDFA” và link policy Apple ở mọi ngôn ngữ. Bản dịch do Claude chuẩn bị, chưa có người bản ngữ duyệt.
+
+## Bổ sung cùng ngày: sao lưu iCloud
+
+Game iOS lưu tiến độ vào iCloud Key-Value của người chơi (`galaxy-shooter/docs/CLOUD_SAVE_SPEC.md` § iOS). Thêm một đoạn vào mục Local storage (7 ngôn ngữ): khi đăng nhập iCloud, tiến độ được sao lưu vào iCloud qua bộ nhớ khóa-giá trị của Apple để khôi phục trên thiết bị; Apple lưu theo Apple ID, nhà phát triển không nhận; quản lý trong cài đặt iCloud. Ngày hiệu lực giữ 2026-12-08; bản đã đăng buổi sáng lưu ở [archive/aster-privacy-policy-2026-12-08a.html](archive/aster-privacy-policy-2026-12-08a.html), revision ghi trong manifest. Verifier kiểm thêm chữ “iCloud” ở mọi ngôn ngữ.
