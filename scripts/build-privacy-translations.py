@@ -18,7 +18,7 @@ FILES={
 'memory-pairs':('mp_policy.html','/privacy','/mp_tos.html'),
 'math-challenge':('math_privacy.html','/math_privacy','/math_tos.html'),
 'sudoku-challenge':('sudoku_policy.html','/sudoku_policy','/sudoku_tos.html')}
-ALIASES={14:13,43:41,64:63,65:63,73:72,74:72,76:75,77:75,78:75,79:72,80:72,81:72,82:72}
+ALIASES={14:13,43:41,64:63,65:63,73:72,74:72,76:75,77:75,78:75,79:72,80:72,81:72,82:72,137:129}
 UNCHANGED={0,1,4,19,22,23,90,104,105,106}
 APPS=['Aster Strike','Blokito Puzzle','Foodie Grill Pop','Mochi Tiles','Matching Pairs','Math Challenge','Sudoku Challenge']
 def translate(text,locale):
@@ -74,5 +74,5 @@ for game,(filename,path,terms) in FILES.items():
   coverage[f'{locale}/{game}']={'segments':len(parser.ids),'source_sha256':hashlib.sha256(original.encode()).hexdigest()}
  output[game]={'originalUrl':'https://game.lamian.dev'+path,'termsUrl':'https://game.lamian.dev'+terms,'sourceFile':filename,'locales':locales}
 (ROOT/'src/data/privacy-translations.json').write_text(json.dumps(output,ensure_ascii=False,indent=2)+'\n')
-(ROOT/'docs/ui-review/privacy-translation-coverage.json').write_text(json.dumps({'source':'Current approved English app privacy policies; translations retain source dates, providers, links and emails. Aster Strike revised 2026-10-30; earlier revision archived.','translations':'Prepared by Codex. Translation generation does not modify English source policies.','coverage':coverage},indent=2)+'\n')
+(ROOT/'docs/ui-review/privacy-translation-coverage.json').write_text(json.dumps({'source':'Current approved English app privacy policies; translations retain source dates, providers, links and emails. Aster Strike revised 2026-10-30 and 2026-12-08 (iOS/App Store); earlier revisions archived.','translations':'Prepared by Codex. Translation generation does not modify English source policies.','coverage':coverage},indent=2)+'\n')
 print('Generated 49 complete privacy documents across 7 languages; no missing text segments.')

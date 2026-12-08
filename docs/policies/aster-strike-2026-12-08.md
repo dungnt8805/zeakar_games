@@ -1,0 +1,21 @@
+# Cập nhật privacy Aster Strike — 08/12/2026
+
+Yêu cầu chủ dự án: cập nhật policy để dùng chung link cho bản iOS trên App Store (app Apple ID 6844327600). Không đổi URL, không đổi nội dung Android.
+
+- URL gốc: https://game.lamian.dev/aster-privacy-policy.html (đang chuyển 301 sang `https://lamian.dev/...`).
+- Ngày hiệu lực mới: `2026-12-08`. Cập nhật đồng thời 7 ngôn ngữ.
+- Bản trước: [archive/aster-privacy-policy-2026-10-30.html](archive/aster-privacy-policy-2026-10-30.html); SHA trước/sau trong `docs/ui-review/legacy-policy-manifest.json`.
+
+## Nội dung bổ sung (chỉ thêm, không sửa câu cũ)
+
+1. Ứng dụng có trên Android (Google Play) và iOS (Apple App Store); khác biệt theo nền tảng được nêu riêng.
+2. iOS không có Google Play Games nên Friends dùng tài khoản ẩn danh; nếu có Game Center (thành tựu) thì dùng đăng nhập Game Center trên máy, Apple xử lý theo policy của Apple.
+3. Mua hàng iOS qua App Store do Apple xử lý; nếu có, dịch vụ xác minh xử lý mã giao dịch/sản phẩm App Store, trạng thái, hoàn tiền; không nhận thông tin thẻ từ Apple.
+4. iOS: IDFA chỉ được truy cập khi người dùng cho phép qua App Tracking Transparency; đổi được trong cài đặt; không có quyền thì quảng cáo vẫn có thể hiển thị không dùng IDFA.
+5. Bên thứ ba: thêm Apple App Store và Game Center (https://www.apple.com/legal/privacy/).
+
+Các câu viết theo điều kiện (“nếu có”) vì ở thời điểm này bản iOS chưa nhúng AdMob, Firebase, StoreKit, Game Center (`galaxy-shooter/docs/test-reports/2026-12-08_ios_first_build.md`); Friends trên iOS dùng `HttpSocialBackend` với tài khoản ẩn danh (`scripts/core/friend_service.gd`). Khi tích hợp thật trên iOS cần đối chiếu lại và khai App Privacy trên App Store Connect khớp với policy.
+
+## Xác minh
+
+`npm run sync:policies` sinh đủ 49 tài liệu; `npm run verify` đạt (hash, archive, 7 URL, 78 ảnh, 7 ngôn ngữ). Verifier kiểm thêm cho Aster: ngày 2026-12-08, “App Store”, “Game Center”, “App Tracking Transparency”, “IDFA” và link policy Apple ở mọi ngôn ngữ. Bản dịch do Claude chuẩn bị, chưa có người bản ngữ duyệt.

@@ -125,7 +125,10 @@ for (const locale of locales) {
     assert.equal(policy.originalUrl, appPolicies[id], `Original policy URL changed: ${id}`);
     const html = policy.locales[locale];
     if (id === 'aster-strike') {
-      assert(html.includes('2026-10-30'), `Aster effective date missing: ${locale}`);
+      assert(html.includes('2026-12-08'), `Aster effective date missing: ${locale}`);
+      for (const value of ['App Store', 'Game Center', 'App Tracking Transparency', 'IDFA', 'href="https://www.apple.com/legal/privacy/"']) {
+        assert(html.includes(value), `Aster iOS disclosure missing ${value}: ${locale}`);
+      }
       assert(html.includes('href="https://aster.lamian.dev/delete-account"'), `Aster deletion link missing: ${locale}`);
       for (const value of ['30', '90', 'Firebase Authentication', 'Cloud Firestore', 'Cloud Functions for Firebase']) {
         assert(html.includes(value), `Aster account disclosure missing ${value}: ${locale}`);
