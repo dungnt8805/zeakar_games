@@ -134,6 +134,7 @@ for (const locale of locales) {
         assert(html.includes(value), `Aster account disclosure missing ${value}: ${locale}`);
       }
       assert(!html.includes('Only aggregated, anonymized data'), 'Outdated Aster sharing disclosure');
+      assert(!html.includes('under 16 years') && (locale !== 'en' || html.includes('children under 13 years')), 'Aster minimum age must be 13');
     }
     assert(html?.length > 1000, `Missing policy translation: ${locale}/${id}`);
     assert(!/<script|<style|data-cfemail|\{(?:app|provider|date)\}/i.test(html), `Unresolved/unsafe policy markup: ${locale}/${id}`);
@@ -144,7 +145,7 @@ for (const locale of locales) {
     assert(directory.includes(`/${prefix}policies/${id}`), `Policy not linked from directory: ${locale}/${id}`);
     // Translations must preserve source dates and the applicable child-age thresholds.
     for (const date of policy.locales.en.match(/\d{4}-\d{2}-\d{2}/g) ?? []) assert(html.includes(date), `Effective date changed: ${locale}/${id}`);
-    assert(html.includes(id === 'memory-pairs' || id === 'math-challenge' || id === 'sudoku-challenge' ? '13' : '16'), `Child-age threshold missing: ${locale}/${id}`);
+    assert(html.includes(['memory-pairs', 'math-challenge', 'sudoku-challenge', 'aster-strike'].includes(id) ? '13' : '16'), `Child-age threshold missing: ${locale}/${id}`);
   }
 }
 console.log(`Verified ${policies.files.length} policy/support files against approved hashes, archived revisions, 7 app URLs, ${mediaManifest.assets.length} store images, 7 site languages and 49 complete privacy documents.`);

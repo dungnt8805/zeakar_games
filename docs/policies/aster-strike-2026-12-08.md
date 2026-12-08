@@ -23,3 +23,7 @@ Các câu viết theo điều kiện (“nếu có”) vì ở thời điểm n�
 ## Bổ sung cùng ngày: sao lưu iCloud
 
 Game iOS lưu tiến độ vào iCloud Key-Value của người chơi (`galaxy-shooter/docs/CLOUD_SAVE_SPEC.md` § iOS). Thêm một đoạn vào mục Local storage (7 ngôn ngữ): khi đăng nhập iCloud, tiến độ được sao lưu vào iCloud qua bộ nhớ khóa-giá trị của Apple để khôi phục trên thiết bị; Apple lưu theo Apple ID, nhà phát triển không nhận; quản lý trong cài đặt iCloud. Ngày hiệu lực giữ 2026-12-08; bản đã đăng buổi sáng lưu ở [archive/aster-privacy-policy-2026-12-08a.html](archive/aster-privacy-policy-2026-12-08a.html), revision ghi trong manifest. Verifier kiểm thêm chữ “iCloud” ở mọi ngôn ngữ.
+
+## Bổ sung cùng ngày: tuổi tối thiểu 13
+
+App Store tự xếp Aster Strike 13+ (12+ ở Việt Nam, Brazil, Hàn Quốc) trong khi mục Children ghi 16. Chủ dự án chọn sửa policy cho khớp: hai câu trong mục Children đổi “under 16 years” thành “under 13 years”, giữ vế “hoặc độ tuổi cao hơn theo pháp luật áp dụng” (ví dụ tuổi đồng ý số ở EU tới 16). Câu cũ dùng chung với policy Blokito, Grill Pop, Mochi Tiles nên không sửa; câu mới thêm vào `privacy-source.json` (index 139, 140) và dịch 6 ngôn ngữ chỉ thay số tuổi. Bản trước lưu ở [archive/aster-privacy-policy-2026-12-08b.html](archive/aster-privacy-policy-2026-12-08b.html); ngày hiệu lực giữ 2026-12-08. Verifier kiểm Aster không còn “under 16 years”. Cấu hình quảng cáo trong game vốn đã là “không hướng tới trẻ em” nên không cần đổi.
