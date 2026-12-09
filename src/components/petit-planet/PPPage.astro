@@ -1,0 +1,47 @@
+---
+import '../../styles/petit-planet.css';
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../Navbar.astro';
+import Footer from '../Footer.astro';
+import PPCodes from './PPCodes.astro';
+import PPMarket from './PPMarket.astro';
+import { type Locale } from '../../i18n/ui';
+import { metaDescription } from '../../lib/seo';
+import { ppHeader, ppPages, ppPath, ppSegments } from '../../lib/petit-planet';
+import { SHELL, SHELL_PATH } from '../../lib/wiki-shell';
+
+/** path is a wiki path for the pages built as files (live data), or SHELL_PATH for the shell the worker fills from D1. */
+interface Props { lang: Locale; path: string; }
+const { lang, path } = Astro.props;
+const shell = path === SHELL_PATH;
+const own = shell ? undefined : ppPages(lang)[path];
+const page = shell
+  ? { title: SHELL.title, description: SHELL.description, image: SHELL.image, h1: '', html: SHELL.content }
+  : own ?? ppPages('en')[path];
+const segments = ppSegments(page.html);
+const marketMode = path === 'glenns-goods' ? 'glenn' : 'market';
+---
+
+<Layout lang={lang} title={page.title || page.h1} description={shell ? page.description : metaDescription(page.description || page.h1)} image={page.image ? `/media/petit-planet/${page.image}` : undefined}>
+  {!shell && !own && <meta slot="head" name="robots" content="noindex" />}
+  {shell && <Fragment slot="head" set:html={SHELL.head} />}
+  <link slot="head" rel="preload" as="font" type="font/woff2" href="/fonts/petit-planet/pp-head.woff2" crossorigin />
+  <link slot="head" rel="preload" as="font" type="font/woff2" href="/fonts/petit-planet/pp-text.woff2" crossorigin />
+  <Navbar lang={lang} />
+  <div class="ppw" data-pp-home={ppPath(lang)} data-pp-lang={lang}>
+    <Fragment set:html={ppHeader(lang)} />
+    <main id="main-content" tabindex="-1">
+      {segments.map((part, i) =>
+        i % 2 === 0 ? <Fragment set:html={part} />
+        : part === 'codes' ? <PPCodes lang={lang} />
+        : <PPMarket lang={lang} mode={marketMode} />
+      )}
+    </main>
+  </div>
+  <Footer lang={lang} />
+</Layout>
+
+<script>
+  import { initPetitPlanet } from '../../lib/petit-planet-client';
+  initPetitPlanet();
+</script>

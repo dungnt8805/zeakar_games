@@ -56,6 +56,36 @@ npm run verify
 
 Use a checkout with the playable assets available through Git LFS. Commit the refreshed files under `public/playable/aster-strike/` with the site changes.
 
+## Game wikis (Petit Planet, GTA 6)
+
+`/petit-planet/` (site's seven languages) and `/gta6/` (15 languages: gameta's 13, plus Vietnamese and Thai translated by `scripts/wiki-translate.py`) mirror the wikis from gameta.gg, used with permission. Pages keep gameta's markup and stylesheet (scoped to `.ppw` / `.g6w`) under the site header and footer. Everything stays on the Cloudflare Free plan:
+
+| Part | Where it lives | How it is updated |
+|---|---|---|
+| Wiki pages | D1 `lamian-wiki` (`pages` table, gzip HTML), source `src/data/<wiki>/pages.<lang>.json.gz` | sync, then `npm run upload:wiki -- <wiki>` (no deploy needed) |
+| Page shells, wiki CSS, search indexes, Petit Planet's Codes/Greenmarket/Glenn's Goods pages | static assets (`src/pages/[...locale]/<wiki>/`) | build and deploy |
+| Images and fonts | public R2 bucket `lamian-media` at `https://media.lamian.dev`; local copy in `public/media/<wiki>/`, `public/fonts/<wiki>/` (git-ignored) | sync, then `npm run upload:wiki-media -- <wiki>` |
+| Petit Planet codes, Greenmarket, Glenn's Goods | D1 `lamian-players` (`pp_*`) | admin page, players, code bot (cron) |
+
+The worker (`worker/wiki.ts`) serves every wiki URL that isn't a static file by filling that locale's shell (`/<lang>/<wiki>/__shell__/`, never served directly) with the page from D1, edge-cached for ten minutes; a page missing in a locale shows the English text with `noindex`. Only page and API requests run the worker (`run_worker_first` in `wrangler.jsonc`); bundles, site images and wiki media skip it, so a page view costs about one of the Free plan's 100,000 daily requests. Image and font URLs are rewritten to the media domain by `scripts/media-origin.mjs` after the build and by the worker at render time (`src/lib/media-origin.mjs`; `MEDIA_ORIGIN=` keeps site paths, e.g. for `astro preview` or `wrangler dev` with `MEDIA_ORIGIN=""` in `.dev.vars`).
+
+Refresh a wiki after a game update:
+
+```sh
+npm run sync:petit-planet                       # or: npm run sync:gta6 (crawl, keeps cached pages + build)
+python3 -I scripts/sync-wiki.py gta6 crawl --refresh   # re-download every page, not only new ones
+python3 -I scripts/wiki-translate.py gta6 vi extract   # GTA 6 only: strings the vi/th memory lacks -> .cache/gta6/i18n/vi/todo-*.json
+#   translate each todo-NN.json into done-NN.json (same keys), then:
+python3 -I scripts/wiki-translate.py gta6 vi merge && python3 -I scripts/wiki-translate.py gta6 vi apply   # same for th
+npm run upload:wiki -- gta6                     # changed pages to D1 (Free plan: 100,000 rows written a day)
+npm run upload:wiki-media -- gta6               # new/changed images and fonts to R2
+npm run verify                                  # then deploy if shells, CSS or live pages changed
+```
+
+One-time R2 setup: enable R2 in the Cloudflare dashboard (needs a payment method; usage here stays in the free tier), then `npx wrangler r2 bucket create lamian-media`; in the bucket's Settings → Custom Domains connect `media.lamian.dev`; and allow the site to load the fonts with `npx wrangler r2 bucket cors set lamian-media --file scripts/r2-cors.json`. Upload media before deploying, or images and fonts 404.
+
+The crawl reads gameta's sitemap and follows links (clothes, furniture and other item pages are not in the sitemaps). The build rewrites links to this site's locale paths and media to `/media/<wiki>/`, and leaves `<!--pp:codes-->` / `<!--pp:market-->` markers where Petit Planet renders live data. Menus, search, filters, sorting, tabs and "show more" are wired up by `src/lib/petit-planet-client.ts` and `src/lib/gta6-client.ts`; a filter menu is hidden when matching card text cannot reproduce the counts it shows. The interactive GTA 6 maps are drawn by gameta's own app and are not mirrored. Petit Planet still syncs through `scripts/sync-petit-planet.py`; GTA 6 through `scripts/sync-wiki.py`.
+
 ## Google Search Console
 
 The site builds a static `/sitemap.xml` with the seven homepages and all localized game pages. Each game has an English URL at `/games/{game-id}/` and a localized URL at `/{locale}/games/{game-id}/`. The sitemap lists the canonical marketing pages. Legacy aliases and legal documents stay accessible at their existing URLs.

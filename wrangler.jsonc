@@ -3,13 +3,19 @@
 	"name": "lamian-site",
 	"main": "worker/index.ts",
 	"compatibility_date": "2026-11-01",
-	"routes": [{ "pattern": "lamian.dev", "custom_domain": true }],
+	"routes": [
+		{ "pattern": "lamian.dev", "custom_domain": true },
+		// Redirected to lamian.dev by the worker so Google sees one canonical host.
+		{ "pattern": "www.lamian.dev", "custom_domain": true }
+	],
 	"workers_dev": true,
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS",
-		// .html URLs (app policy links on Google Play) must answer 200 at their exact address, not redirect.
-		"run_worker_first": ["/api/*", "/*.html"]
+		// The worker runs first for pages (to redirect other hosts to lamian.dev, serve .html URLs that app policy
+		// links on Google Play need at their exact address, and render wiki pages from D1) and for the API.
+		// Bundles, images and fonts skip it, so they don't count against the Free plan's 100,000 requests a day.
+		"run_worker_first": ["/*", "!/_astro/*", "!/media/*", "!/fonts/*", "!/playable/*", "!/assets/*", "!/favicon.*", "!/*/search.json", "!/*/*/search.json"]
 	},
 	"d1_databases": [
 		{
@@ -17,6 +23,14 @@
 			"database_name": "lamian-players",
 			"database_id": "aa6a6eb1-16b3-4e45-91e2-6e0c80896a02",
 			"migrations_dir": "migrations"
+		},
+		{
+			// Mirrored wiki pages (Petit Planet, GTA 6), served through the build's shell pages by worker/wiki.ts.
+			// Fill it with `npm run upload:wiki -- <wiki>`.
+			"binding": "WIKI",
+			"database_name": "lamian-wiki",
+			"database_id": "79f26a24-33e3-47f0-adec-a1f70144f403",
+			"migrations_dir": "migrations-wiki"
 		}
 	],
 	"ratelimits": [
@@ -24,7 +38,15 @@
 	],
 	"vars": {
 		"MAIL_FROM_EMAIL": "no-reply@lamian.dev",
-		"MAIL_FROM_NAME": "Lamian"
-	}
+		"MAIL_FROM_NAME": "Lamian",
+		// Wiki images and fonts: the public R2 bucket lamian-media on its custom domain (see README, Petit Planet wiki).
+		// Upload with `npm run upload:wiki-media -- <wiki>`; set MEDIA_ORIGIN="" in .dev.vars to keep site paths locally.
+		"MEDIA_ORIGIN": "https://media.lamian.dev",
+		// Comma-separated emails of verified player accounts allowed into /admin/petit-planet/ (also get code-bot emails).
+		"ADMIN_EMAILS": ""
+	},
+	// Petit Planet: expire codes and market listings, and run the code bot over pp_code_sources.
+	"triggers": { "crons": ["*/30 * * * *"] }
 	// Secrets: MAILJET_API_KEY and MAILJET_SECRET_KEY (`wrangler secret put ...`). Without them, codes are logged instead of emailed.
+	// Optional secret ANTHROPIC_API_KEY lets the code bot read rewards and end dates from free-form source pages.
 }

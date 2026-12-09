@@ -4,15 +4,26 @@
  */
 import { LEADERBOARDS } from '../src/data/leaderboards';
 import { ARCADE_GAMES } from '../src/data/arcade';
+import { PP_CODES_PAGE, ppRoute, ppScheduled, ppRewriteCodesPage } from './petit-planet';
+import { serveWiki } from './wiki';
+import { withMediaOrigin } from '../src/lib/media-origin.mjs';
 
-interface Env {
+export interface Env {
 	ASSETS: Fetcher;
 	DB: D1Database;
+	/** Where wiki images and fonts are served from (public R2 bucket); empty keeps site paths (local development). */
+	MEDIA_ORIGIN?: string;
+	/** Mirrored wiki pages (`lamian-wiki`), rendered into the build's shell pages by worker/wiki.ts. */
+	WIKI?: D1Database;
 	AUTH_LIMIT?: RateLimit;
 	MAILJET_API_KEY?: string;
 	MAILJET_SECRET_KEY?: string;
 	MAIL_FROM_EMAIL: string;
 	MAIL_FROM_NAME: string;
+	/** Comma-separated emails of verified players who may use /admin/petit-planet/. */
+	ADMIN_EMAILS?: string;
+	/** Optional: lets the Petit Planet code bot read rewards and end dates from free-form pages. */
+	ANTHROPIC_API_KEY?: string;
 }
 
 const DAY = 86_400_000;
@@ -25,19 +36,26 @@ const MAX_SAVE_BYTES = 64 * 1024;
 const AVATAR_COUNT = 24;
 const GAME_IDS = new Set(ARCADE_GAMES.map(g => g.id));
 const COOKIE = 'lamian_session';
+const CANONICAL_HOST = 'lamian.dev';
+const CANONICAL_HOST_ALIAS = 'www.lamian.dev';
 
-class HttpError extends Error {
+export class HttpError extends Error {
 	constructor(readonly status: number, readonly code: string) { super(code); }
 }
 
-const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
+export const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 
 export default {
-	async fetch(request: Request, env: Env): Promise<Response> {
+	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
+		if (url.hostname === CANONICAL_HOST_ALIAS) {
+			url.hostname = CANONICAL_HOST;
+			return Response.redirect(url.href, 301);
+		}
 		if (url.pathname.endsWith('.html')) return serveHtmlFile(request, env, url);
-		if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+		if (request.method === 'GET' && PP_CODES_PAGE.test(url.pathname)) return ppRewriteCodesPage(request, env, url);
+		if (!url.pathname.startsWith('/api/')) return (await serveWiki(request, env, url, ctx)) ?? env.ASSETS.fetch(request);
 		try {
 			return await route(request, env, url);
 		} catch (err) {
@@ -45,6 +63,9 @@ export default {
 			console.error(err);
 			return json({ error: 'server' }, 500);
 		}
+	},
+	async scheduled(_controller, env, ctx) {
+		ctx.waitUntil(ppScheduled(env));
 	},
 } satisfies ExportedHandler<Env>;
 
@@ -56,10 +77,18 @@ async function serveHtmlFile(request: Request, env: Env, url: URL) {
 	return res.status >= 300 && res.status < 400 ? env.ASSETS.fetch(request) : res;
 }
 
+/** Icons in API answers point at the media domain, like the pages (src/lib/media-origin.mjs). */
+async function mediaUrls(res: Response, env: Env) {
+	if (!(res.headers.get('content-type') ?? '').includes('json')) return res;
+	return new Response(withMediaOrigin(await res.text(), env.MEDIA_ORIGIN), res);
+}
+
 async function route(request: Request, env: Env, url: URL): Promise<Response> {
 	const method = request.method;
 	const path = url.pathname.replace(/\/+$/, '');
 	if (method !== 'GET' && method !== 'HEAD') checkSameOrigin(request, url);
+
+	if (path.startsWith('/api/pp/')) return mediaUrls(await ppRoute(request, env, url, path), env);
 
 	if (path.startsWith('/api/auth/')) {
 		if (method !== 'POST') throw new HttpError(405, 'method');
@@ -230,7 +259,7 @@ async function startSession(env: Env, playerId: string) {
 	return json(await profile(env, player!), 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86_400) });
 }
 
-async function currentPlayer(request: Request, env: Env): Promise<Player | null> {
+export async function currentPlayer(request: Request, env: Env): Promise<Player | null> {
 	const token = readCookie(request);
 	if (!token) return null;
 	return env.DB.prepare('SELECT p.* FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ? AND s.expires_at > ? AND p.verified = 1')
@@ -354,19 +383,19 @@ async function leaderboard(request: Request, env: Env, game: string, periodParam
 
 // ---------- helpers ----------
 
-function checkSameOrigin(request: Request, url: URL) {
+export function checkSameOrigin(request: Request, url: URL) {
 	const origin = request.headers.get('origin');
 	if (origin && origin !== url.origin) throw new HttpError(403, 'origin');
 }
 
-async function rateLimit(request: Request, env: Env) {
+export async function rateLimit(request: Request, env: Env) {
 	if (!env.AUTH_LIMIT) return;
 	const ip = request.headers.get('cf-connecting-ip') ?? 'local';
 	const { success } = await env.AUTH_LIMIT.limit({ key: ip });
 	if (!success) throw new HttpError(429, 'too_many');
 }
 
-async function readJson(request: Request): Promise<Record<string, unknown>> {
+export async function readJson(request: Request): Promise<Record<string, unknown>> {
 	if (!(request.headers.get('content-type') ?? '').includes('application/json')) throw new HttpError(415, 'json_only');
 	return parseJson(await request.text());
 }
@@ -402,7 +431,7 @@ function randomNickname() {
 	return `${NICK_A[randomInt(NICK_A.length)]}${NICK_B[randomInt(NICK_B.length)]}${1000 + randomInt(9000)}`;
 }
 
-function randomInt(max: number) {
+export function randomInt(max: number) {
 	return crypto.getRandomValues(new Uint32Array(1))[0] % max;
 }
 
@@ -438,7 +467,7 @@ async function pbkdf2(password: string, salt: Uint8Array, iterations: number) {
 	return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256));
 }
 
-async function sha256(text: string) {
+export async function sha256(text: string) {
 	return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
 }
 
@@ -449,7 +478,7 @@ function timingSafeEqual(a: string, b: string) {
 	return diff === 0;
 }
 
-function base64url(bytes: Uint8Array) {
+export function base64url(bytes: Uint8Array) {
 	let s = '';
 	for (const b of bytes) s += String.fromCharCode(b);
 	return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

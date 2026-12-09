@@ -1,4 +1,7 @@
-import { readFile, access } from 'node:fs/promises';
+import { readFile, readdir, access } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -59,9 +62,29 @@ const arcadeIds = Object.keys(JSON.parse(await read('src/i18n/messages.json')).e
 const arcadeRoutes = arcadeIds.map(id => `/play/${id}/`);
 const policyRoutes = ['/policies/', ...Object.keys(appPolicies).map(id => `/policies/${id}/`)];
 const searchRoutes = ['/', '/play/', '/play/privacy/', ...arcadeRoutes, ...gameRoutes, ...policyRoutes];
-const sitemap = (await read('dist/sitemap.xml')).toString();
-const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-const expectedUrls = locales.flatMap(locale => searchRoutes.map(route => site + localizedRoute(locale, route)));
+// Petit Planet wiki: each locale lists the pages its mirror has (others fall back to English with noindex).
+const wikiPages = Object.fromEntries(locales.map(locale => [locale, JSON.parse(gunzipSync(readFileSync(resolve(root, `src/data/petit-planet/pages.${locale}.json.gz`))).toString())]));
+const wikiRoute = path => (path ? `/petit-planet/${path}/` : '/petit-planet/');
+// GTA 6 wiki: its own 15 languages.
+const gtaLocales = [...locales, 'de', 'es', 'es-mx', 'pt-br', 'it', 'pl', 'ru', 'zh-hant'];
+const gtaPages = Object.fromEntries(gtaLocales.map(locale => {
+  try { return [locale, JSON.parse(gunzipSync(readFileSync(resolve(root, `src/data/gta6/pages.${locale}.json.gz`))).toString())]; } catch { return [locale, {}]; }
+}));
+const gtaRoute = path => (path ? `/gta6/${path}/` : '/gta6/');
+// /sitemap.xml indexes one urlset per section; each must stay under 50,000 URLs.
+const sitemapIndex = (await read('dist/sitemap.xml')).toString();
+const sitemapParts = [...sitemapIndex.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+assert.deepEqual(sitemapParts, ['site', 'petit-planet', 'gta6'].map(part => `${site}/sitemap-${part}.xml`), 'Sitemap index must list every section');
+const sitemapUrls = [];
+for (const part of sitemapParts) {
+  const urls = [...(await read(`dist${new URL(part).pathname}`)).toString().matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+  assert(urls.length < 50_000, `${part} has ${urls.length} URLs (limit 50,000)`);
+  sitemapUrls.push(...urls);
+}
+const expectedUrls = [
+  ...locales.flatMap(locale => [...searchRoutes, ...Object.keys(wikiPages[locale]).map(wikiRoute)].map(route => site + localizedRoute(locale, route))),
+  ...gtaLocales.flatMap(locale => Object.keys(gtaPages[locale]).map(path => site + localizedRoute(locale, gtaRoute(path)))),
+];
 assert.deepEqual(sitemapUrls.sort(), expectedUrls.sort(), 'Sitemap must list every canonical page once');
 assert((await read('dist/robots.txt')).toString().includes(`Sitemap: ${site}/sitemap.xml`), 'Missing robots.txt sitemap URL');
 const llms = (await read('dist/llms.txt')).toString();
@@ -89,6 +112,22 @@ if (verificationToken) {
 }
 
 const flattenKeys = (value, prefix = '') => Object.entries(value).flatMap(([key, value]) => typeof value === 'object' ? flattenKeys(value, `${prefix}${key}.`) : [`${prefix}${key}`]).sort();
+
+// Header/footer translations for the GTA 6 wiki's extra languages (src/i18n/chrome-extra.json, merged over English).
+const chromeExtra = JSON.parse(await read('src/i18n/chrome-extra.json'));
+const playerEn = JSON.parse(await read('src/i18n/player.json')).en;
+const chromeKeys = flattenKeys(chromeExtra.de);
+for (const part of ['nav', 'footer', 'theme']) {
+  assert.deepEqual(flattenKeys(chromeExtra.de[part]), flattenKeys(messages.en[part]), `chrome-extra ${part} keys differ from messages.json`);
+}
+for (const key of ['skip', 'home', 'mainNav', 'mobileNav', 'openMenu', 'language', 'getOn']) assert(chromeExtra.de.page[key], `chrome-extra page.${key} missing`);
+for (const key of flattenKeys(chromeExtra.de.player)) assert(flattenKeys(playerEn).includes(key), `chrome-extra player.${key} is not a player.json key`);
+for (const key of ['signIn', 'createAccount', 'signInTitle', 'signInText', 'verifyText', 'accountFor', 'guestNote', ...Object.keys(playerEn.errors).map(k => `errors.${k}`)]) {
+  assert(chromeKeys.includes(`player.${key}`), `chrome-extra player.${key} missing`);
+}
+for (const locale of ['de', 'es', 'es-mx', 'pt-br', 'it', 'pl', 'ru', 'zh-hant']) {
+  assert.deepEqual(flattenKeys(chromeExtra[locale] ?? {}), chromeKeys, `chrome-extra keys differ: ${locale}`);
+}
 for (const locale of locales) {
   assert.deepEqual(flattenKeys(messages[locale]), flattenKeys(messages.en), `Translation keys differ: ${locale}`);
   const prefix = locale === 'en' ? '' : `${locale}/`;
@@ -120,6 +159,21 @@ for (const locale of locales) {
     await access(resolve(root, `dist/media/arcade/${id}.jpg`));
     verifySeo(page, locale, `/play/${id}/`);
   }
+  const englishWiki = Object.keys(wikiPages.en);
+  assert(englishWiki.length > 800, 'Petit Planet mirror looks incomplete; run npm run sync:petit-planet');
+  // Other wiki pages are served from D1 through this locale's shell (worker/wiki.ts).
+  const shell = (await read(`dist${localizedRoute(locale, wikiRoute('__shell__'))}index.html`)).toString();
+  for (const marker of ['__WIKI_TITLE__', '__WIKI_DESCRIPTION__', '/media/petit-planet/__WIKI_IMAGE__', '<!--wiki:head-->', '<!--wiki:content-->', `/petit-planet/__shell__/`]) {
+    assert(shell.includes(marker), `Wiki shell lacks ${marker}: ${locale}`);
+  }
+  for (const path of ['codes', 'greenmarket', 'glenns-goods']) {
+    const route = localizedRoute(locale, wikiRoute(path));
+    const html = (await read(`dist${route}index.html`)).toString();
+    assert(html.includes(`<html lang="${langTags[locale]}"`) && /<h1\b/.test(html) && html.includes('class="ppw"'), `Incomplete wiki page: ${route}`);
+    assert(!/gameta/i.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), `Wiki page still mentions gameta: ${route}`);
+    if (path === 'codes') assert(html.includes('id="pp-codes-live"'), `Codes page lacks the live table: ${route}`);
+    verifySeo(html, locale, wikiRoute(path));
+  }
   const directory = (await read(`dist/${prefix}policies/index.html`)).toString();
   for (const [id, policy] of Object.entries(translatedPolicies)) {
     assert.equal(policy.originalUrl, appPolicies[id], `Original policy URL changed: ${id}`);
@@ -150,3 +204,34 @@ for (const locale of locales) {
 }
 console.log(`Verified ${policies.files.length} policy/support files against approved hashes, archived revisions, 7 app URLs, ${mediaManifest.assets.length} store images, 7 site languages and 49 complete privacy documents.`);
 console.log(`Verified sitemap and SEO metadata for ${expectedUrls.length} canonical URLs, including ${gameRoutes.length * locales.length} game pages and ${arcadeRoutes.length * locales.length} web game pages.`);
+
+const gtaLangTags = { ...langTags, de: 'de', es: 'es', 'es-mx': 'es-MX', 'pt-br': 'pt-BR', it: 'it', pl: 'pl', ru: 'ru', 'zh-hant': 'zh-Hant' };
+assert(Object.keys(gtaPages.en).length > 1000, 'GTA 6 mirror looks incomplete; run npm run sync:gta6');
+for (const locale of gtaLocales) {
+  const shell = (await read(`dist${localizedRoute(locale, gtaRoute('__shell__'))}index.html`)).toString();
+  assert(shell.includes(`<html lang="${gtaLangTags[locale]}"`) && shell.includes('class="g6w"'), `Wrong GTA 6 shell: ${locale}`);
+  for (const marker of ['__WIKI_TITLE__', '__WIKI_DESCRIPTION__', '/media/gta6/__WIKI_IMAGE__', '<!--wiki:head-->', '<!--wiki:content-->', '/gta6/__shell__/']) {
+    assert(shell.includes(marker), `GTA 6 shell lacks ${marker}: ${locale}`);
+  }
+  for (const alternate of gtaLocales) assert(shell.includes(`hreflang="${gtaLangTags[alternate]}"`), `GTA 6 shell lacks ${alternate} alternate: ${locale}`);
+  await access(resolve(root, `dist${localizedRoute(locale, '/gta6/search.json')}`));
+}
+
+// Wiki images and fonts come from the R2 media domain (scripts/media-origin.mjs), never from this site's paths.
+if (process.env.MEDIA_ORIGIN !== '') {
+  for (const entry of await readdir(resolve(root, 'dist'), { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !/\.(html|css|js|json)$/.test(entry.name) || /\/dist\/(media|fonts)\//.test(join(entry.parentPath, '/'))) continue;
+    const text = await readFile(join(entry.parentPath, entry.name), 'utf8');
+    assert(!/["'`(\s,=](?:https:\/\/lamian\.dev)?\/(?:media|fonts)\/(?:petit-planet|gta6)\//.test(text), `Wiki media still on site paths: ${join(entry.parentPath, entry.name)}`);
+  }
+}
+
+// Workers static assets take at most 20,000 files per version on the Free plan; wiki media goes to R2 instead.
+const ignored = (await read('dist/.assetsignore')).toString().split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+for (const dir of ['/media/petit-planet/', '/fonts/petit-planet/', '/media/gta6/', '/fonts/gta6/']) assert(ignored.includes(dir), `${dir} must stay out of static assets (R2)`);
+const deployed = (await readdir(resolve(root, 'dist'), { recursive: true, withFileTypes: true }))
+  .filter(entry => entry.isFile())
+  .map(entry => `/${relative(resolve(root, 'dist'), join(entry.parentPath, entry.name)).split(sep).join('/')}`)
+  .filter(path => path !== '/.assetsignore' && !ignored.some(prefix => path.startsWith(prefix)));
+assert(deployed.length < 20_000, `${deployed.length} static asset files exceed the 20,000 per-version limit`);
+console.log(`Verified ${deployed.length} static asset files to deploy (limit 20,000).`);

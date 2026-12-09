@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Code Breaker</title>
+<style>
+:root {
+  --bg: #121633;
+  --bg-2: #24205a;
+  --panel: #1f2150;
+  --panel-2: #2b2d66;
+  --hole: #141634;
+  --text: #f4f3ff;
+  --muted: #a7a9d6;
+  --accent: #ffd23f;
+  --accent-dark: #b38f17;
+  --good: #2fc77e;
+  --bad: #ff6b6b;
+  --shadow: #0b0c22;
+  --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font); color: var(--text);
+  background: radial-gradient(ellipse at top, var(--bg-2), var(--bg) 65%);
+  background-color: var(--bg);
+  overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.app { height: 100%; max-width: 560px; margin: auto; display: flex; flex-direction: column; gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+.app.dim .board, .app.dim .palette { filter: blur(10px); }
+.top { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+h1 { flex: 1; min-width: 0; font-size: clamp(22px, 6.5vw, 30px); font-weight: 900; letter-spacing: -.03em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+h1 span, .title-accent { color: var(--accent); }
+.icon-btn { flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 14px; background: var(--panel-2); font-size: 17px; font-weight: 900; box-shadow: 0 3px 0 var(--shadow); }
+.icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
+
+.hud { display: flex; gap: 8px; }
+.stat { flex: 1; min-width: 0; padding: 4px 8px; border-radius: 12px; background: var(--panel); text-align: center; }
+.stat small { display: block; font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat b { display: block; font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.board-wrap { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; overscroll-behavior: contain; }
+.board { --p: 30px; --pc: 38px; margin: auto; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 22px; background: var(--panel); box-shadow: 0 10px 30px #0007, inset 0 0 0 1px #ffffff10; transition: filter .2s; }
+.row { --p-row: var(--p); display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 14px; }
+.row.cur { --p-row: var(--pc); background: var(--panel-2); box-shadow: inset 0 0 0 2px #ffd23f66; }
+.row.secret { border-bottom: 2px dashed #ffffff1c; border-radius: 14px 14px 6px 6px; margin-bottom: 2px; }
+.row.secret.cur { border-bottom-color: transparent; }
+.row.future { opacity: .55; }
+.row.shake { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+.idx { width: 22px; flex: 0 0 22px; text-align: right; font-size: 12px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row.cur .idx { color: var(--accent); }
+.pegs { display: flex; gap: 6px; }
+.slot { position: relative; width: var(--p-row); height: var(--p-row); border-radius: 50%; background: var(--hole); box-shadow: inset 0 2px 4px #000a; display: grid; place-items: center; color: var(--muted); font-weight: 900; font-size: calc(var(--p-row) * .42); }
+.row.cur .slot { touch-action: none; }
+.row.cur .slot.sel { box-shadow: inset 0 2px 4px #000a, 0 0 0 2px var(--accent); }
+.slot.over { box-shadow: inset 0 2px 4px #000a, 0 0 0 3px #fff !important; }
+.peg { --c: #888; width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(circle at 34% 28%, #ffffff8c 0 12%, transparent 42%), var(--c);
+  box-shadow: inset 0 -3px 0 #0003, 0 2px 0 #0006; }
+.peg svg { width: 56%; height: 56%; fill: #000a; }
+.row.secret.reveal .peg { animation: flip .45s both; animation-delay: calc(var(--i) * .12s); }
+@keyframes flip { from { transform: rotateY(90deg) scale(.8); } }
+.row.win .peg { animation: hop .6s both; animation-delay: calc(.3s + var(--i) * .08s); }
+@keyframes hop { 40% { transform: translateY(-30%) scale(1.08); } 70% { transform: translateY(4%); } }
+.slot.pop .peg { animation: popin .18s ease-out; }
+@keyframes popin { from { transform: scale(.4); } }
+.fb { display: grid; grid-template-columns: repeat(var(--cols), calc(var(--p-row) * .3)); gap: 3px; flex: 0 0 auto; padding: 3px; border-radius: 8px; background: #cfcbea; box-shadow: inset 0 1px 3px #0006; }
+.row.future .fb { background: #cfcbea55; }
+.fb.spacer { visibility: hidden; }
+.k { width: calc(var(--p-row) * .3); height: calc(var(--p-row) * .3); border-radius: 50%; background: #0003; transform: scale(.55); }
+.k.b, .k.w { transform: none; }
+.k.b { background: #101020; box-shadow: inset 0 -1px 0 #fff3; }
+.k.w { background: #fff; box-shadow: 0 0 0 1px #0007; }
+.k.new { animation: kpop .3s both; animation-delay: calc(var(--i) * .1s); }
+@keyframes kpop { from { transform: scale(0); } 70% { transform: scale(1.35); } }
+
+.status { min-height: 22px; text-align: center; font-size: 15px; font-weight: 800; color: var(--muted); line-height: 1.3; }
+.status.go { color: var(--good); }
+.status.err { color: var(--bad); }
+.palette { --n: 6; display: flex; justify-content: center; gap: 6px; touch-action: none; transition: filter .2s; }
+.pal { position: relative; width: min(52px, calc((100% - (var(--n) - 1) * 6px) / var(--n))); aspect-ratio: 1; border-radius: 50%; flex: 0 0 auto; }
+.pal:active .peg { transform: scale(.92); }
+.pal .key { position: absolute; right: -2px; bottom: -3px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: var(--shadow); color: var(--muted); font-size: 10px; font-weight: 900; line-height: 16px; text-align: center; pointer-events: none; }
+.palette.off .pal { opacity: .45; }
+.actions { display: flex; gap: 10px; }
+.act { flex: 1; padding: 11px 10px; border-radius: 16px; font-size: 16px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act.ghost { background: var(--panel-2); box-shadow: 0 4px 0 var(--shadow); }
+.act.go { flex: 1.4; background: var(--accent); color: #2b2200; box-shadow: 0 4px 0 var(--accent-dark); }
+.act:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 var(--shadow); }
+.act:disabled { opacity: .45; }
+
+.drag-ghost { position: fixed; z-index: 40; left: 0; top: 0; width: 46px; height: 46px; pointer-events: none; filter: drop-shadow(0 6px 8px #0008); }
+
+.overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: #0a0b1fcc; }
+.panel { width: min(100%, 430px); max-height: calc(100dvh - 24px); overflow: auto; background: var(--panel); border-radius: 28px; padding: 20px; text-align: center; box-shadow: 0 20px 50px #0009, inset 0 0 0 1px #ffffff14; animation: rise .25s ease-out; }
+@keyframes rise { from { transform: translateY(20px); opacity: 0; } }
+.panel h2 { font-size: 24px; font-weight: 900; }
+.panel .lead { margin-top: 6px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.mode-btn { padding: 11px 10px; border-radius: 18px; background: var(--panel-2); text-align: left; box-shadow: 0 4px 0 var(--shadow); border: 2px solid transparent; }
+.mode-btn.wide { grid-column: 1 / -1; }
+.mode-btn:hover { border-color: #ffffff22; }
+.mode-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--shadow); }
+.mode-btn strong { display: block; font-size: 16px; font-weight: 900; }
+.mode-btn span { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.3; }
+.mode-btn small { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 99px; background: #ffffff12; font-size: 11px; font-weight: 800; color: var(--accent); }
+.mode-btn small.cont { background: var(--accent); color: #2b2200; }
+.hint { margin-top: 12px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.reveal-row { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.reveal-row .peg { width: 34px; height: 34px; }
+.sub { margin-top: 10px; font-size: 15px; font-weight: 800; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 14px; }
+.stats div { padding: 8px 2px; border-radius: 14px; background: var(--panel-2); }
+.stats b { display: block; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.stats small { display: block; font-size: 10px; font-weight: 800; color: var(--muted); line-height: 1.2; }
+.next { margin-top: 10px; font-size: 13px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.cta { margin-top: 16px; width: 100%; padding: 14px; border-radius: 18px; background: var(--accent); color: #2b2200; font-size: 18px; font-weight: 900; box-shadow: 0 5px 0 var(--accent-dark); }
+.cta:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
+.ghost-btn { margin-top: 10px; width: 100%; padding: 12px; border-radius: 16px; background: var(--panel-2); font-size: 16px; font-weight: 800; box-shadow: 0 4px 0 var(--shadow); }
+.ghost-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--shadow); }
+.ghost-btn.warn { color: var(--bad); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; }
+
+@media (max-height: 560px) and (min-aspect-ratio: 4/3) {
+  .app { max-width: 1000px; display: grid; grid-template-columns: minmax(230px, .42fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto auto 1fr; gap: 8px 16px;
+    padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .top, .hud, .status, .palette, .actions { grid-column: 1; }
+  .board-wrap { grid-column: 2; grid-row: 1 / -1; }
+  .palette { flex-wrap: wrap; align-self: start; }
+  .pal { width: min(46px, calc((100% - 3 * 6px) / 4)); }
+  .status { text-align: start; }
+  h1 { font-size: clamp(18px, 2.4vw, 26px); }
+  .panel { width: min(100%, 640px); padding: 14px 18px; }
+  .modes { grid-template-columns: repeat(3, 1fr); }
+  .mode-btn.wide { grid-column: auto; }
+  .cta { margin-top: 10px; padding: 11px; } .ghost-btn { margin-top: 8px; padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <header class="top">
+    <h1>Code <span>Breaker</span></h1>
+    <button type="button" class="icon-btn" id="mute" data-i18n-label="mute" aria-pressed="false">🔊</button>
+    <button type="button" class="icon-btn" id="pause-btn" data-i18n-label="pause">❚❚</button>
+  </header>
+  <div class="hud">
+    <div class="stat"><small data-i18n="mode"></small><b id="hud-mode">–</b></div>
+    <div class="stat"><small data-i18n="guess"></small><b id="hud-guess">–</b></div>
+    <div class="stat"><small data-i18n="streak"></small><b id="hud-streak">–</b></div>
+  </div>
+  <div class="board-wrap" id="board-wrap"><div class="board" id="board" role="group" data-i18n-label="board"></div></div>
+  <p class="status" id="status"></p>
+  <div class="palette" id="palette" role="group" data-i18n-label="palette"></div>
+  <div class="actions">
+    <button type="button" class="act ghost" id="del">⌫ <span data-i18n="del"></span></button>
+    <button type="button" class="act go" id="check">✓ <span id="check-label"></span></button>
+  </div>
+  <p class="sr-only" id="announcer" aria-live="polite"></p>
+</main>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<div class="overlay" id="menu">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+    <h2 id="menu-title">Code <span class="title-accent">Breaker</span></h2>
+    <p class="lead" data-i18n="tagline"></p>
+    <div class="modes" id="modes"></div>
+    <p class="hint"><span data-i18n="legend"></span><br><span data-i18n="keysHint"></span></p>
+  </div>
+</div>
+
+<div class="overlay" id="duo" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="duo-title">
+    <h2 id="duo-title" data-i18n="duoRules"></h2>
+    <p class="lead" data-i18n="duoDesc"></p>
+    <div class="modes" id="duo-modes"></div>
+    <button type="button" class="ghost-btn" id="duo-back" data-i18n="back"></button>
+  </div>
+</div>
+
+<div class="overlay" id="handoff" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="handoff-title">
+    <h2 id="handoff-title">🔒 <span data-i18n="locked"></span></h2>
+    <p class="lead" data-i18n="handoff"></p>
+    <button type="button" class="cta" id="start-guess" data-i18n="startGuess"></button>
+  </div>
+</div>
+
+<div class="overlay" id="pause" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <h2 id="pause-title" data-i18n="paused"></h2>
+    <p class="lead" id="pause-lead"></p>
+    <button type="button" class="cta" id="resume" data-i18n="resume"></button>
+    <button type="button" class="ghost-btn" id="quit" data-i18n="menu"></button>
+    <button type="button" class="ghost-btn warn" id="give-up" data-i18n="giveUp"></button>
+  </div>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="over-title">
+    <h2 id="over-title"></h2>
+    <p class="sub" id="over-sub"></p>
+    <div class="reveal-row" id="over-code"></div>
+    <div class="stats" id="over-stats"></div>
+    <p class="next" id="over-next" hidden></p>
+    <button type="button" class="cta" id="again" data-i18n="again"></button>
+    <button type="button" class="cta" id="copy" data-i18n="copy" hidden></button>
+    <button type="button" class="ghost-btn" id="to-menu" data-i18n="menu"></button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const I18N = {
+    en: {
+      tagline: 'Crack the hidden color code. After each guess, black pegs mean right color in the right place; white pegs mean right color in the wrong place.',
+      mode: 'Mode', guess: 'Guess', streak: 'Streak', mute: 'Sound on/off', pause: 'Pause', board: 'Guess board', palette: 'Peg colors',
+      easy: 'Easy', normal: 'Normal', hard: 'Hard', daily: 'Daily code', duo: '2 Players',
+      easyDesc: '4 pegs · 6 colors · no repeats · 10 tries', normalDesc: '4 pegs · 6 colors · repeats allowed · 8 tries', hardDesc: '5 pegs · 8 colors · repeats allowed · 10 tries',
+      dailyDesc: 'The same code for everyone today · Normal rules', duoDesc: 'One player sets the code, the other cracks it',
+      statLine: (w, s, a) => `Wins ${w} · Streak ${s} · Avg ${a}`, cont: 'Continue ▸', doneToday: 'Played today ✓',
+      keysHint: 'Tap or drag pegs into the holes · keys 1–8, Backspace, Enter · P pauses, M mutes.',
+      legend: '● black = right color, right place · ○ white = right color, wrong place',
+      del: 'Delete', check: 'Check', guessOf: (n, m) => `Guess ${n} of ${m}`, fillAll: 'Fill every hole first', noRepeat: 'No repeated colors with these rules',
+      fbSay: (b, w) => `${b} black, ${w} white`, placed: (c, i) => `${c} in hole ${i}`, cleared: i => `Hole ${i} cleared`, hole: (i, c) => `Hole ${i}: ${c}`, empty: 'empty', secret: 'Secret code', row: n => `Guess ${n}`,
+      paused: 'Paused', pausedHint: 'Your game is saved — pick up where you left off.', resume: 'Resume', menu: 'Main menu', giveUp: 'Give up & reveal code', restored: 'Welcome back! Your game was saved.',
+      won: 'Code cracked!', lost: 'Out of tries', wonSub: n => `Solved in ${n} ${n === 1 ? 'guess' : 'guesses'}`, lostSub: 'The secret code was',
+      played: 'Played', winPct: 'Win %', curStreak: 'Streak', bestStreak: 'Best streak', avg: 'Avg guesses',
+      again: 'Play again', copy: 'Copy result', copied: 'Copied!', nextDaily: s => `Next daily code in ${s}`,
+      setCode: 'Player 1: set the secret code — Player 2, look away!', lockCode: 'Lock code', locked: 'Code locked!', handoff: 'Pass the device to Player 2 and start guessing.', startGuess: 'Start guessing',
+      duoRules: '2 Players — choose the rules', back: 'Back', p2won: n => `Player 2 cracked it in ${n}!`, p1won: 'Player 1’s code held!',
+      colors: ['Red circle', 'Blue square', 'Green triangle', 'Yellow diamond', 'Purple star', 'Orange cross', 'Cyan hexagon', 'Pink heart'],
+    },
+    vi: {
+      tagline: 'Phá mã màu bí mật. Sau mỗi lần đoán, chốt đen là đúng màu đúng vị trí, chốt trắng là đúng màu nhưng sai vị trí.',
+      mode: 'Chế độ', guess: 'Lượt', streak: 'Chuỗi thắng', mute: 'Bật/tắt âm thanh', pause: 'Tạm dừng', board: 'Bảng đoán', palette: 'Màu chốt',
+      easy: 'Dễ', normal: 'Thường', hard: 'Khó', daily: 'Mã hằng ngày', duo: '2 người chơi',
+      easyDesc: '4 chốt · 6 màu · không lặp màu · 10 lượt', normalDesc: '4 chốt · 6 màu · được lặp màu · 8 lượt', hardDesc: '5 chốt · 8 màu · được lặp màu · 10 lượt',
+      dailyDesc: 'Cùng một mã cho mọi người hôm nay · luật Thường', duoDesc: 'Một người đặt mã, người kia giải mã',
+      statLine: (w, s, a) => `Thắng ${w} · Chuỗi ${s} · TB ${a}`, cont: 'Chơi tiếp ▸', doneToday: 'Đã chơi hôm nay ✓',
+      keysHint: 'Chạm hoặc kéo chốt vào lỗ · phím 1–8, Backspace, Enter · P tạm dừng, M tắt tiếng.',
+      legend: '● đen = đúng màu, đúng chỗ · ○ trắng = đúng màu, sai chỗ',
+      del: 'Xóa', check: 'Kiểm tra', guessOf: (n, m) => `Lượt ${n}/${m}`, fillAll: 'Hãy điền đủ các lỗ trước', noRepeat: 'Luật này không cho lặp màu',
+      fbSay: (b, w) => `${b} đen, ${w} trắng`, placed: (c, i) => `${c} vào lỗ ${i}`, cleared: i => `Đã xóa lỗ ${i}`, hole: (i, c) => `Lỗ ${i}: ${c}`, empty: 'trống', secret: 'Mã bí mật', row: n => `Lượt ${n}`,
+      paused: 'Tạm dừng', pausedHint: 'Ván chơi đã được lưu — tiếp tục bất cứ lúc nào.', resume: 'Tiếp tục', menu: 'Menu chính', giveUp: 'Bỏ cuộc & xem mã', restored: 'Chào mừng trở lại! Ván chơi của bạn đã được lưu.',
+      won: 'Phá mã thành công!', lost: 'Hết lượt', wonSub: n => `Giải được sau ${n} lượt`, lostSub: 'Mã bí mật là',
+      played: 'Đã chơi', winPct: '% thắng', curStreak: 'Chuỗi', bestStreak: 'Chuỗi dài nhất', avg: 'TB lượt',
+      again: 'Chơi lại', copy: 'Sao chép kết quả', copied: 'Đã sao chép!', nextDaily: s => `Mã mới sau ${s}`,
+      setCode: 'Người chơi 1: đặt mã bí mật — Người chơi 2 đừng nhìn!', lockCode: 'Khóa mã', locked: 'Đã khóa mã!', handoff: 'Đưa thiết bị cho Người chơi 2 để bắt đầu đoán.', startGuess: 'Bắt đầu đoán',
+      duoRules: '2 người chơi — chọn luật', back: 'Quay lại', p2won: n => `Người chơi 2 phá mã sau ${n} lượt!`, p1won: 'Mã của Người chơi 1 không bị phá!',
+      colors: ['Tròn đỏ', 'Vuông xanh dương', 'Tam giác xanh lá', 'Thoi vàng', 'Sao tím', 'Chữ thập cam', 'Lục giác xanh ngọc', 'Trái tim hồng'],
+    },
+    zh: {
+      tagline: '破解隐藏的颜色密码。每次猜测后，黑钉表示颜色和位置都对，白钉表示颜色对但位置错。',
+      mode: '模式', guess: '猜测', streak: '连胜', mute: '声音开关', pause: '暂停', board: '猜测面板', palette: '钉子颜色',
+      easy: '简单', normal: '普通', hard: '困难', daily: '每日密码', duo: '双人',
+      easyDesc: '4 个钉 · 6 种颜色 · 不重复 · 10 次机会', normalDesc: '4 个钉 · 6 种颜色 · 可重复 · 8 次机会', hardDesc: '5 个钉 · 8 种颜色 · 可重复 · 10 次机会',
+      dailyDesc: '今天所有人同一个密码 · 普通规则', duoDesc: '一人设密码，另一人来破解',
+      statLine: (w, s, a) => `胜 ${w} · 连胜 ${s} · 平均 ${a}`, cont: '继续 ▸', doneToday: '今日已完成 ✓',
+      keysHint: '点击或拖动钉子放入孔中 · 按键 1–8、Backspace、Enter · P 暂停，M 静音。',
+      legend: '● 黑 = 颜色和位置都对 · ○ 白 = 颜色对、位置错',
+      del: '删除', check: '检查', guessOf: (n, m) => `第 ${n}/${m} 次`, fillAll: '请先填满所有孔', noRepeat: '此规则下颜色不能重复',
+      fbSay: (b, w) => `${b} 黑，${w} 白`, placed: (c, i) => `${c} 放入第 ${i} 孔`, cleared: i => `已清空第 ${i} 孔`, hole: (i, c) => `第 ${i} 孔：${c}`, empty: '空', secret: '秘密密码', row: n => `第 ${n} 次猜测`,
+      paused: '已暂停', pausedHint: '游戏已保存，随时可以继续。', resume: '继续', menu: '主菜单', giveUp: '放弃并揭晓密码', restored: '欢迎回来！你的游戏已保存。',
+      won: '破解成功！', lost: '机会用完了', wonSub: n => `用 ${n} 次猜中`, lostSub: '秘密密码是',
+      played: '已玩', winPct: '胜率', curStreak: '连胜', bestStreak: '最佳连胜', avg: '平均次数',
+      again: '再玩一次', copy: '复制结果', copied: '已复制！', nextDaily: s => `新密码倒计时 ${s}`,
+      setCode: '玩家 1：设置秘密密码——玩家 2 请别看！', lockCode: '锁定密码', locked: '密码已锁定！', handoff: '把设备交给玩家 2，开始猜测。', startGuess: '开始猜测',
+      duoRules: '双人——选择规则', back: '返回', p2won: n => `玩家 2 用 ${n} 次破解了密码！`, p1won: '玩家 1 的密码没有被破解！',
+      colors: ['红色圆形', '蓝色方块', '绿色三角', '黄色菱形', '紫色星星', '橙色十字', '青色六边形', '粉色爱心'],
+    },
+    fr: {
+      tagline: 'Percez le code de couleurs caché. Après chaque essai, un pion noir = bonne couleur bien placée, un pion blanc = bonne couleur mal placée.',
+      mode: 'Mode', guess: 'Essai', streak: 'Série', mute: 'Son activé/désactivé', pause: 'Pause', board: 'Plateau des essais', palette: 'Couleurs des pions',
+      easy: 'Facile', normal: 'Normal', hard: 'Difficile', daily: 'Code du jour', duo: '2 joueurs',
+      easyDesc: '4 pions · 6 couleurs · sans répétition · 10 essais', normalDesc: '4 pions · 6 couleurs · répétitions permises · 8 essais', hardDesc: '5 pions · 8 couleurs · répétitions permises · 10 essais',
+      dailyDesc: 'Le même code pour tous aujourd’hui · règles Normal', duoDesc: 'Un joueur crée le code, l’autre le perce',
+      statLine: (w, s, a) => `Victoires ${w} · Série ${s} · Moy. ${a}`, cont: 'Continuer ▸', doneToday: 'Joué aujourd’hui ✓',
+      keysHint: 'Touchez ou glissez les pions dans les trous · touches 1–8, Retour arrière, Entrée · P pause, M coupe le son.',
+      legend: '● noir = bonne couleur, bien placée · ○ blanc = bonne couleur, mal placée',
+      del: 'Effacer', check: 'Valider', guessOf: (n, m) => `Essai ${n} sur ${m}`, fillAll: 'Remplissez d’abord tous les trous', noRepeat: 'Pas de couleur répétée avec ces règles',
+      fbSay: (b, w) => `${b} noir${b > 1 ? 's' : ''}, ${w} blanc${w > 1 ? 's' : ''}`, placed: (c, i) => `${c} dans le trou ${i}`, cleared: i => `Trou ${i} vidé`, hole: (i, c) => `Trou ${i} : ${c}`, empty: 'vide', secret: 'Code secret', row: n => `Essai ${n}`,
+      paused: 'Pause', pausedHint: 'Votre partie est sauvegardée — reprenez quand vous voulez.', resume: 'Reprendre', menu: 'Menu principal', giveUp: 'Abandonner et révéler le code', restored: 'Bon retour ! Votre partie a été sauvegardée.',
+      won: 'Code percé !', lost: 'Plus d’essais', wonSub: n => `Résolu en ${n} essai${n > 1 ? 's' : ''}`, lostSub: 'Le code secret était',
+      played: 'Parties', winPct: '% victoires', curStreak: 'Série', bestStreak: 'Meilleure série', avg: 'Moy. essais',
+      again: 'Rejouer', copy: 'Copier le résultat', copied: 'Copié !', nextDaily: s => `Prochain code dans ${s}`,
+      setCode: 'Joueur 1 : créez le code secret — Joueur 2, ne regardez pas !', lockCode: 'Verrouiller', locked: 'Code verrouillé !', handoff: 'Passez l’appareil au Joueur 2 pour commencer.', startGuess: 'Commencer',
+      duoRules: '2 joueurs — choisissez les règles', back: 'Retour', p2won: n => `Le Joueur 2 a percé le code en ${n} essai${n > 1 ? 's' : ''} !`, p1won: 'Le code du Joueur 1 a résisté !',
+      colors: ['Cercle rouge', 'Carré bleu', 'Triangle vert', 'Losange jaune', 'Étoile violette', 'Croix orange', 'Hexagone cyan', 'Cœur rose'],
+    },
+    th: {
+      tagline: 'ไขรหัสสีที่ซ่อนอยู่ หลังทายแต่ละครั้ง หมุดดำ = สีถูกและตำแหน่งถูก หมุดขาว = สีถูกแต่ตำแหน่งผิด',
+      mode: 'โหมด', guess: 'ครั้งที่', streak: 'ชนะติดกัน', mute: 'เปิด/ปิดเสียง', pause: 'หยุดชั่วคราว', board: 'กระดานทาย', palette: 'สีหมุด',
+      easy: 'ง่าย', normal: 'ปกติ', hard: 'ยาก', daily: 'รหัสประจำวัน', duo: '2 ผู้เล่น',
+      easyDesc: '4 หมุด · 6 สี · ไม่ซ้ำสี · 10 ครั้ง', normalDesc: '4 หมุด · 6 สี · ซ้ำสีได้ · 8 ครั้ง', hardDesc: '5 หมุด · 8 สี · ซ้ำสีได้ · 10 ครั้ง',
+      dailyDesc: 'รหัสเดียวกันสำหรับทุกคนวันนี้ · กติกาปกติ', duoDesc: 'ผู้เล่นหนึ่งตั้งรหัส อีกคนไขรหัส',
+      statLine: (w, s, a) => `ชนะ ${w} · ติดกัน ${s} · เฉลี่ย ${a}`, cont: 'เล่นต่อ ▸', doneToday: 'เล่นวันนี้แล้ว ✓',
+      keysHint: 'แตะหรือลากหมุดใส่ช่อง · ปุ่ม 1–8, Backspace, Enter · P หยุด, M ปิดเสียง',
+      legend: '● ดำ = สีถูก ตำแหน่งถูก · ○ ขาว = สีถูก ตำแหน่งผิด',
+      del: 'ลบ', check: 'ตรวจ', guessOf: (n, m) => `ครั้งที่ ${n} จาก ${m}`, fillAll: 'ใส่หมุดให้ครบทุกช่องก่อน', noRepeat: 'กติกานี้ห้ามใช้สีซ้ำ',
+      fbSay: (b, w) => `ดำ ${b} ขาว ${w}`, placed: (c, i) => `${c} ในช่อง ${i}`, cleared: i => `ล้างช่อง ${i} แล้ว`, hole: (i, c) => `ช่อง ${i}: ${c}`, empty: 'ว่าง', secret: 'รหัสลับ', row: n => `ครั้งที่ ${n}`,
+      paused: 'หยุดชั่วคราว', pausedHint: 'เกมถูกบันทึกไว้แล้ว — เล่นต่อได้ทุกเมื่อ', resume: 'เล่นต่อ', menu: 'เมนูหลัก', giveUp: 'ยอมแพ้และเปิดรหัส', restored: 'ยินดีต้อนรับกลับ! เกมของคุณถูกบันทึกไว้',
+      won: 'ไขรหัสสำเร็จ!', lost: 'หมดโอกาสแล้ว', wonSub: n => `ไขได้ใน ${n} ครั้ง`, lostSub: 'รหัสลับคือ',
+      played: 'เล่นแล้ว', winPct: '% ชนะ', curStreak: 'ติดกัน', bestStreak: 'ติดกันสูงสุด', avg: 'เฉลี่ยครั้ง',
+      again: 'เล่นอีกครั้ง', copy: 'คัดลอกผล', copied: 'คัดลอกแล้ว!', nextDaily: s => `รหัสใหม่ในอีก ${s}`,
+      setCode: 'ผู้เล่น 1: ตั้งรหัสลับ — ผู้เล่น 2 ห้ามดู!', lockCode: 'ล็อกรหัส', locked: 'ล็อกรหัสแล้ว!', handoff: 'ส่งเครื่องให้ผู้เล่น 2 แล้วเริ่มทาย', startGuess: 'เริ่มทาย',
+      duoRules: '2 ผู้เล่น — เลือกกติกา', back: 'กลับ', p2won: n => `ผู้เล่น 2 ไขรหัสได้ใน ${n} ครั้ง!`, p1won: 'รหัสของผู้เล่น 1 ไม่ถูกไข!',
+      colors: ['วงกลมสีแดง', 'สี่เหลี่ยมสีน้ำเงิน', 'สามเหลี่ยมสีเขียว', 'ข้าวหลามตัดสีเหลือง', 'ดาวสีม่วง', 'กากบาทสีส้ม', 'หกเหลี่ยมสีฟ้าอมเขียว', 'หัวใจสีชมพู'],
+    },
+    ja: {
+      tagline: '隠された色のコードを解読しよう。推理するたびに、黒ピンは色も位置も正解、白ピンは色は正解だが位置が違うことを表します。',
+      mode: 'モード', guess: '回数', streak: '連勝', mute: 'サウンドのオン/オフ', pause: '一時停止', board: '推理ボード', palette: 'ピンの色',
+      easy: 'かんたん', normal: 'ふつう', hard: 'むずかしい', daily: 'デイリーコード', duo: '2人プレイ',
+      easyDesc: '4ピン · 6色 · 色の重複なし · 10回', normalDesc: '4ピン · 6色 · 重複あり · 8回', hardDesc: '5ピン · 8色 · 重複あり · 10回',
+      dailyDesc: '今日は全員同じコード · ふつうルール', duoDesc: '1人がコードを作り、もう1人が解読',
+      statLine: (w, s, a) => `勝利 ${w} · 連勝 ${s} · 平均 ${a}`, cont: '続きから ▸', doneToday: '今日はプレイ済み ✓',
+      keysHint: 'ピンをタップまたはドラッグで穴へ · キー 1–8、Backspace、Enter · Pで一時停止、Mでミュート。',
+      legend: '● 黒 = 色も位置も正解 · ○ 白 = 色は正解、位置が違う',
+      del: '消す', check: '判定', guessOf: (n, m) => `${n}/${m} 回目`, fillAll: '先にすべての穴を埋めてください', noRepeat: 'このルールでは同じ色を使えません',
+      fbSay: (b, w) => `黒 ${b}、白 ${w}`, placed: (c, i) => `${i}番の穴に${c}`, cleared: i => `${i}番の穴を空にしました`, hole: (i, c) => `${i}番の穴：${c}`, empty: '空', secret: '秘密のコード', row: n => `${n}回目の推理`,
+      paused: '一時停止中', pausedHint: 'ゲームは保存されています。いつでも続きから遊べます。', resume: '再開', menu: 'メインメニュー', giveUp: 'あきらめてコードを見る', restored: 'おかえりなさい！ゲームは保存されています。',
+      won: '解読成功！', lost: '回数切れ', wonSub: n => `${n}回で解読`, lostSub: '秘密のコードは',
+      played: 'プレイ', winPct: '勝率', curStreak: '連勝', bestStreak: '最高連勝', avg: '平均回数',
+      again: 'もう一度', copy: '結果をコピー', copied: 'コピーしました！', nextDaily: s => `次のコードまで ${s}`,
+      setCode: 'プレイヤー1：秘密のコードを作ろう — プレイヤー2は見ないで！', lockCode: 'コード確定', locked: 'コードを確定しました！', handoff: '端末をプレイヤー2に渡して推理を始めよう。', startGuess: '推理を始める',
+      duoRules: '2人プレイ — ルールを選ぶ', back: '戻る', p2won: n => `プレイヤー2が${n}回で解読！`, p1won: 'プレイヤー1のコードは破られなかった！',
+      colors: ['赤い丸', '青い四角', '緑の三角', '黄色のひし形', '紫の星', 'オレンジの十字', 'シアンの六角形', 'ピンクのハート'],
+    },
+    ko: {
+      tagline: '숨겨진 색깔 코드를 풀어 보세요. 추측할 때마다 검은 핀은 색과 위치가 모두 맞음, 흰 핀은 색은 맞지만 위치가 틀림을 뜻합니다.',
+      mode: '모드', guess: '시도', streak: '연승', mute: '소리 켜기/끄기', pause: '일시정지', board: '추측 보드', palette: '핀 색상',
+      easy: '쉬움', normal: '보통', hard: '어려움', daily: '오늘의 코드', duo: '2인 플레이',
+      easyDesc: '4핀 · 6색 · 색 중복 없음 · 10번', normalDesc: '4핀 · 6색 · 중복 허용 · 8번', hardDesc: '5핀 · 8색 · 중복 허용 · 10번',
+      dailyDesc: '오늘은 모두 같은 코드 · 보통 규칙', duoDesc: '한 명이 코드를 만들고 다른 한 명이 풀어요',
+      statLine: (w, s, a) => `승리 ${w} · 연승 ${s} · 평균 ${a}`, cont: '이어하기 ▸', doneToday: '오늘 플레이 완료 ✓',
+      keysHint: '핀을 탭하거나 끌어서 구멍에 넣으세요 · 키 1–8, Backspace, Enter · P 일시정지, M 음소거.',
+      legend: '● 검정 = 색과 위치 모두 맞음 · ○ 흰색 = 색은 맞고 위치는 틀림',
+      del: '지우기', check: '확인', guessOf: (n, m) => `${m}번 중 ${n}번째`, fillAll: '먼저 모든 구멍을 채우세요', noRepeat: '이 규칙에서는 같은 색을 쓸 수 없어요',
+      fbSay: (b, w) => `검정 ${b}, 흰색 ${w}`, placed: (c, i) => `${i}번 구멍에 ${c}`, cleared: i => `${i}번 구멍을 비웠어요`, hole: (i, c) => `${i}번 구멍: ${c}`, empty: '비어 있음', secret: '비밀 코드', row: n => `${n}번째 추측`,
+      paused: '일시정지', pausedHint: '게임이 저장되었어요. 언제든 이어서 할 수 있어요.', resume: '계속하기', menu: '메인 메뉴', giveUp: '포기하고 코드 보기', restored: '다시 오신 걸 환영해요! 게임이 저장되어 있어요.',
+      won: '코드 해독 성공!', lost: '기회를 모두 썼어요', wonSub: n => `${n}번 만에 해독`, lostSub: '비밀 코드는',
+      played: '플레이', winPct: '승률', curStreak: '연승', bestStreak: '최고 연승', avg: '평균 시도',
+      again: '다시 하기', copy: '결과 복사', copied: '복사했어요!', nextDaily: s => `다음 코드까지 ${s}`,
+      setCode: '플레이어 1: 비밀 코드를 만드세요 — 플레이어 2는 보지 마세요!', lockCode: '코드 잠그기', locked: '코드를 잠갔어요!', handoff: '기기를 플레이어 2에게 넘기고 추측을 시작하세요.', startGuess: '추측 시작',
+      duoRules: '2인 플레이 — 규칙 선택', back: '뒤로', p2won: n => `플레이어 2가 ${n}번 만에 해독!`, p1won: '플레이어 1의 코드가 끝까지 버텼어요!',
+      colors: ['빨간 원', '파란 사각형', '초록 삼각형', '노란 마름모', '보라 별', '주황 십자', '청록 육각형', '분홍 하트'],
+    },
+  };
+  const requested = new URLSearchParams(location.search).get('lang');
+  const lang = I18N[requested] ? requested : 'en';
+  const t = I18N[lang];
+  document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t[el.dataset.i18n];
+  for (const el of document.querySelectorAll('[data-i18n-label]')) el.setAttribute('aria-label', t[el.dataset.i18nLabel]);
+
+  // Each color also carries a symbol so the code is readable without color vision.
+  const COLORS = [
+    { c: '#ef4b5b', f: 261.63, s: '<circle cx="12" cy="12" r="7.5"/>' },
+    { c: '#4c8bf5', f: 293.66, s: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>' },
+    { c: '#2fc77e', f: 329.63, s: '<path d="M12 3.5 21 19.5H3z"/>' },
+    { c: '#ffcc33', f: 349.23, s: '<path d="M12 2.5 21.5 12 12 21.5 2.5 12z"/>' },
+    { c: '#a66bff', f: 392.0, s: '<path d="m12 2.5 2.8 6.1 6.7.7-5 4.5 1.4 6.6L12 17l-5.9 3.4 1.4-6.6-5-4.5 6.7-.7z"/>' },
+    { c: '#ff8a3c', f: 440.0, s: '<path d="M9.3 3.5h5.4v5.8h5.8v5.4h-5.8v5.8H9.3v-5.8H3.5V9.3h5.8z"/>' },
+    { c: '#2ed3d3', f: 493.88, s: '<path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/>' },
+    { c: '#ff6fb5', f: 523.25, s: '<path d="M12 20.5S3.5 15.2 3.5 9.4A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8.5 2.1c0 5.8-8.5 11.1-8.5 11.1z"/>' },
+  ];
+  const RULES = {
+    easy: { pegs: 4, colors: 6, tries: 10, dup: false },
+    normal: { pegs: 4, colors: 6, tries: 8, dup: true },
+    hard: { pegs: 5, colors: 8, tries: 10, dup: true },
+  };
+  const MODES = ['easy', 'normal', 'hard', 'daily', 'duo'];
+  const ICON = { easy: '🟢', normal: '🟡', hard: '🔴', daily: '📅', duo: '👥' };
+  const KEY_STORE = 'milaan.codeBreaker.';
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const $ = id => document.getElementById(id);
+  const app = $('app'), board = $('board'), wrap = $('board-wrap'), palette = $('palette');
+
+  const load = (k, d) => { try { const v = localStorage.getItem(KEY_STORE + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const save = (k, v) => { try { if (v == null) localStorage.removeItem(KEY_STORE + k); else localStorage.setItem(KEY_STORE + k, JSON.stringify(v)); } catch {} };
+  let stats = load('stats', {}); if (!stats || typeof stats !== 'object') stats = {};
+  let muted = !!load('muted', false);
+
+  const announce = msg => { const a = $('announcer'); a.textContent = ''; setTimeout(() => { a.textContent = msg; }, 30); };
+
+  // ---------- Pure logic ----------
+  // Black = right color in the right place; white = right color elsewhere, each code peg counted at most once.
+  const score = (guess, secret) => {
+    let b = 0; const cg = {}, cs = {};
+    for (let i = 0; i < secret.length; i++) {
+      if (guess[i] === secret[i]) b++;
+      else { cg[guess[i]] = (cg[guess[i]] || 0) + 1; cs[secret[i]] = (cs[secret[i]] || 0) + 1; }
+    }
+    let w = 0; for (const k in cg) w += Math.min(cg[k], cs[k] || 0);
+    return { b, w };
+  };
+  const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let x = Math.imul(a ^ a >>> 15, 1 | a); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+  const makeCode = (cfg, rnd) => {
+    if (cfg.dup) return Array.from({ length: cfg.pegs }, () => Math.floor(rnd() * cfg.colors));
+    const a = [...Array(cfg.colors).keys()];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a.slice(0, cfg.pegs);
+  };
+  const dateKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = () => dateKey(new Date());
+  const prevDay = key => { const [y, m, d] = key.split('-').map(Number); return dateKey(new Date(y, m - 1, d - 1)); };
+  const dailySecret = date => makeCode(RULES.normal, mulberry(hashStr('code-breaker:' + date)));
+  const enc = a => { try { return btoa(a.join('.')).split('').reverse().join(''); } catch { return ''; } };
+  const dec = s => { try { return s ? atob(String(s).split('').reverse().join('')).split('.').map(Number) : []; } catch { return null; } };
+
+  // ---------- Audio ----------
+  let ac = null;
+  const ensureAudio = () => {
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { ac = null; } }
+    if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+  };
+  const tone = (freq, dur, type = 'triangle', vol = .2, delay = 0) => {
+    if (muted || !ac) return;
+    try {
+      const now = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(vol, now + .012);
+      g.gain.exponentialRampToValueAtTime(.001, now + dur);
+      o.connect(g).connect(ac.destination); o.start(now); o.stop(now + dur + .03);
+    } catch {}
+  };
+  const sfx = {
+    place: ci => tone(COLORS[ci].f, .16, 'triangle', .2),
+    remove: () => tone(190, .1, 'square', .05),
+    lock: () => { tone(330, .12, 'square', .08); tone(495, .16, 'square', .08, .09); },
+    key: (kind, i) => kind === 'b' ? tone(880, .09, 'sine', .16, i * .1) : tone(620, .09, 'sine', .13, i * .1),
+    none: () => tone(150, .18, 'triangle', .12),
+    error: () => tone(130, .2, 'square', .09),
+    win: () => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, .3, 'triangle', .2, .35 + i * .1)),
+    lose: () => [392, 329.63, 261.63, 196].forEach((f, i) => tone(f, .35, 'sawtooth', .08, .3 + i * .16)),
+  };
+
+  // ---------- State ----------
+  const S = { mode: null, rules: 'normal', cfg: RULES.normal, secret: [], guesses: [], cur: [], cursor: 0, phase: 'menu', prev: null, date: null, won: false, gaveUp: false };
+  let overTimer = 0, statusTimer = 0, nextTimer = 0, lastFbRow = -1, reveal = false, winRow = -1, popSlot = -1;
+  const canInput = () => S.phase === 'play' || S.phase === 'set';
+  const fresh = () => Array(S.cfg.pegs).fill(null);
+  const cfgFor = (mode, rules) => RULES[mode] || (mode === 'daily' ? RULES.normal : RULES[rules] || RULES.normal);
+
+  const persist = () => {
+    if (!S.mode) return;
+    const phase = S.phase === 'paused' ? S.prev : S.phase;
+    if (!['set', 'handoff', 'play'].includes(phase)) return;
+    save('game.' + S.mode, { rules: S.rules, secret: enc(S.secret), guesses: S.guesses.map(g => g.g), cur: S.cur, cursor: S.cursor, phase, date: S.date });
+    save('active', S.mode);
+  };
+  const validRow = (r, cfg, allowNull) => Array.isArray(r) && r.length === cfg.pegs && r.every(v => (allowNull && v === null) || (Number.isInteger(v) && v >= 0 && v < cfg.colors));
+  const restoreGame = mode => {
+    const d = load('game.' + mode, null);
+    if (!d || typeof d !== 'object') return false;
+    const rules = RULES[d.rules] ? d.rules : 'normal';
+    const cfg = cfgFor(mode, rules);
+    const phase = ['set', 'handoff', 'play'].includes(d.phase) ? d.phase : null;
+    if (!phase || (phase === 'set' && mode !== 'duo')) { save('game.' + mode, null); return false; }
+    if (mode === 'daily' && d.date !== today()) { save('game.' + mode, null); return false; }
+    const secret = mode === 'daily' ? dailySecret(d.date) : dec(d.secret);
+    const guesses = Array.isArray(d.guesses) ? d.guesses : [];
+    if ((phase !== 'set' && !validRow(secret, cfg, false)) || !guesses.every(g => validRow(g, cfg, false)) || !validRow(d.cur, cfg, true) || guesses.length >= cfg.tries) { save('game.' + mode, null); return false; }
+    Object.assign(S, { mode, rules, cfg, secret: phase === 'set' ? [] : secret, date: mode === 'daily' ? d.date : null, phase, prev: null, won: false, gaveUp: false,
+      guesses: guesses.map(g => ({ g, ...score(g, secret) })), cur: d.cur.slice(), cursor: Math.min(cfg.pegs - 1, Math.max(0, d.cursor | 0)) });
+    return true;
+  };
+
+  // ---------- Stats ----------
+  const blankStat = () => ({ p: 0, w: 0, s: 0, bs: 0, g: 0, lastWin: null });
+  const statOf = mode => Object.assign(blankStat(), stats[mode] || {});
+  const shownStreak = mode => {
+    const st = statOf(mode);
+    if (mode !== 'daily') return st.s;
+    const d = today();
+    return st.lastWin === d || st.lastWin === prevDay(d) ? st.s : 0;
+  };
+  const avgOf = st => st.w ? (st.g / st.w).toFixed(1) : '–';
+  const record = (won, n) => {
+    if (S.mode === 'duo') return;
+    const st = statOf(S.mode);
+    st.p++;
+    if (won) {
+      st.w++; st.g += n;
+      if (S.mode === 'daily') { st.s = st.lastWin === prevDay(S.date) ? st.s + 1 : 1; st.lastWin = S.date; } else st.s++;
+      st.bs = Math.max(st.bs, st.s);
+    } else st.s = 0;
+    stats[S.mode] = st; save('stats', stats);
+  };
+
+  // ---------- Rendering ----------
+  const pegHTML = (ci, i = 0) => `<span class="peg" style="--c:${COLORS[ci].c};--i:${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${COLORS[ci].s}</svg></span>`;
+  const fbHTML = (b, w, isNew, spacer) => {
+    const { pegs } = S.cfg; let h = '';
+    for (let i = 0; i < pegs; i++) {
+      const k = i < b ? ' b' : i < b + w ? ' w' : '';
+      h += `<i class="k${k}${isNew && k ? ' new' : ''}" style="--i:${i}"></i>`;
+    }
+    return `<div class="fb${spacer ? ' spacer' : ''}" style="--cols:${Math.ceil(pegs / 2)}"${spacer ? ' aria-hidden="true"' : ` role="img" aria-label="${t.fbSay(b, w)}"`}>${h}</div>`;
+  };
+  const curSlots = () => S.cur.map((v, i) => `<button type="button" class="slot${i === S.cursor ? ' sel' : ''}${i === popSlot ? ' pop' : ''}" data-i="${i}" aria-label="${t.hole(i + 1, v == null ? t.empty : t.colors[v])}">${v == null ? '' : pegHTML(v)}</button>`).join('');
+  const phaseNow = () => (S.phase === 'paused' ? S.prev : S.phase);
+
+  const renderBoard = () => {
+    const ph = phaseNow();
+    const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('.row.cur .slot');
+    const focusIdx = focused ? +focused.dataset.i : -1;
+    const { tries, pegs } = S.cfg;
+    let h = '';
+    // Secret row
+    if (ph === 'set') {
+      h += `<div class="row secret cur" role="group" aria-label="${t.secret}"><span class="idx" aria-hidden="true">🔒</span><div class="pegs">${curSlots()}</div>${fbHTML(0, 0, false, true)}</div>`;
+    } else if (ph === 'over') {
+      h += `<div class="row secret${reveal ? ' reveal' : ''}" role="group" aria-label="${t.secret}: ${S.secret.map(c => t.colors[c]).join(', ')}"><span class="idx" aria-hidden="true">🔓</span><div class="pegs">${S.secret.map((c, i) => `<span class="slot">${pegHTML(c, i)}</span>`).join('')}</div>${fbHTML(0, 0, false, true)}</div>`;
+    } else {
+      h += `<div class="row secret" role="group" aria-label="${t.secret}"><span class="idx" aria-hidden="true">🔒</span><div class="pegs">${'<span class="slot" aria-hidden="true">?</span>'.repeat(pegs)}</div>${fbHTML(0, 0, false, true)}</div>`;
+    }
+    for (let r = 0; r < tries; r++) {
+      const g = S.guesses[r];
+      if (g) {
+        h += `<div class="row done${r === winRow ? ' win' : ''}" role="group" aria-label="${t.row(r + 1)}: ${g.g.map(c => t.colors[c]).join(', ')}. ${t.fbSay(g.b, g.w)}"><span class="idx">${r + 1}</span><div class="pegs">${g.g.map((c, i) => `<span class="slot">${pegHTML(c, i)}</span>`).join('')}</div>${fbHTML(g.b, g.w, r === lastFbRow, false)}</div>`;
+      } else if (r === S.guesses.length && (ph === 'play' || ph === 'handoff')) {
+        const slots = ph === 'play' ? curSlots() : '<span class="slot"></span>'.repeat(pegs);
+        h += `<div class="row${ph === 'play' ? ' cur' : ' future'}" role="group" aria-label="${t.row(r + 1)}"><span class="idx">${r + 1}</span><div class="pegs">${slots}</div>${fbHTML(0, 0, false, false)}</div>`;
+      } else {
+        h += `<div class="row future" aria-hidden="true"><span class="idx">${r + 1}</span><div class="pegs">${'<span class="slot"></span>'.repeat(pegs)}</div>${fbHTML(0, 0, false, false)}</div>`;
+      }
+    }
+    board.innerHTML = h;
+    lastFbRow = -1; popSlot = -1;
+    if (focusIdx >= 0) { const s = board.querySelector(`.row.cur .slot[data-i="${focusIdx}"]`); if (s) s.focus({ preventScroll: true }); }
+  };
+  const scrollToCurrent = () => {
+    const r = board.querySelector('.row.cur') || board.querySelector('.row.win') || board.querySelector('.row.secret');
+    if (r && wrap.scrollHeight > wrap.clientHeight) r.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+  };
+  const renderPalette = () => {
+    palette.style.setProperty('--n', S.cfg.colors);
+    let h = '';
+    for (let i = 0; i < S.cfg.colors; i++) h += `<button type="button" class="pal" data-c="${i}" aria-label="${i + 1}: ${t.colors[i]}">${pegHTML(i)}<span class="key" aria-hidden="true">${i + 1}</span></button>`;
+    palette.innerHTML = h;
+  };
+  const modeName = () => (S.mode === 'duo' ? `${ICON.duo} ${t[S.rules]}` : S.mode ? t[S.mode] : '–');
+  const modeLabel = () => (S.mode === 'duo' ? `${t.duo} · ${t[S.rules]}` : modeName());
+  const renderHud = () => {
+    const ph = phaseNow();
+    $('hud-mode').textContent = modeName();
+    $('hud-guess').textContent = ph === 'set' || !S.mode ? '–' : `${Math.min(S.guesses.length + (ph === 'over' ? 0 : 1), S.cfg.tries)}/${S.cfg.tries}`;
+    $('hud-streak').textContent = S.mode && S.mode !== 'duo' ? shownStreak(S.mode) : '–';
+    const full = S.cur.length && S.cur.every(v => v != null);
+    $('check').disabled = !canInput() || !full;
+    $('del').disabled = !canInput() || S.cur.every(v => v == null);
+    $('check-label').textContent = ph === 'set' ? t.lockCode : t.check;
+    palette.classList.toggle('off', !canInput());
+  };
+  const baseStatus = () => {
+    const ph = phaseNow();
+    if (ph === 'set') return [t.setCode, ''];
+    if (ph === 'play' || ph === 'handoff') return [t.guessOf(S.guesses.length + 1, S.cfg.tries), ''];
+    if (ph === 'over') return [S.won ? t.wonSub(S.guesses.length) : t.lost, S.won ? 'go' : 'err'];
+    return ['', ''];
+  };
+  const setStatus = (txt, cls = '') => { const s = $('status'); s.textContent = txt; s.className = 'status' + (cls ? ' ' + cls : ''); };
+  const refreshStatus = () => { clearTimeout(statusTimer); setStatus(...baseStatus()); };
+  const flashError = msg => {
+    sfx.error(); setStatus(msg, 'err'); announce(msg);
+    const r = board.querySelector('.row.cur');
+    if (r && !reducedMotion.matches) { r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); }
+    clearTimeout(statusTimer); statusTimer = setTimeout(refreshStatus, 1800);
+  };
+  const renderAll = () => { renderBoard(); renderHud(); fit(); };
+
+  // Peg size adapts to the space available for all rows.
+  const fit = () => {
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    if (!W || !H) return;
+    const { pegs, tries } = S.cfg, cols = Math.ceil(pegs / 2), R = tries + 1;
+    const ph = (H - 16 - 4 * (R - 1) - 8 * R - 4) / (R + 0.25);
+    const pw = (W - 16 - 16 - 22 - 16 - (pegs - 1) * 6 - (cols - 1) * 3 - 12) / ((pegs + cols * .3) * 1.25);
+    const p = Math.max(16, Math.min(ph, pw, 40));
+    board.style.setProperty('--p', p.toFixed(1) + 'px');
+    board.style.setProperty('--pc', Math.max(28, Math.min(p * 1.25, pw * 1.25, 50)).toFixed(1) + 'px');
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(wrap); else addEventListener('resize', fit);
+
+  // ---------- Actions ----------
+  const nextEmpty = from => {
+    const n = S.cur.length;
+    for (let k = 1; k <= n; k++) { const i = (from + k) % n; if (S.cur[i] == null) return i; }
+    return Math.min(from + 1, n - 1);
+  };
+  const place = (ci, slot = S.cursor) => {
+    if (!canInput() || ci < 0 || ci >= S.cfg.colors) return;
+    S.cur[slot] = ci; popSlot = slot; S.cursor = nextEmpty(slot);
+    sfx.place(ci); announce(t.placed(t.colors[ci], slot + 1));
+    renderBoard(); renderHud(); persist();
+  };
+  const clearSlot = i => {
+    if (!canInput() || S.cur[i] == null) return;
+    S.cur[i] = null; S.cursor = i; sfx.remove(); announce(t.cleared(i + 1));
+    renderBoard(); renderHud(); persist();
+  };
+  const backspace = () => {
+    if (!canInput()) return;
+    if (S.cur[S.cursor] != null) { clearSlot(S.cursor); return; }
+    for (let i = S.cursor - 1; i >= 0; i--) if (S.cur[i] != null) { clearSlot(i); return; }
+    for (let i = S.cur.length - 1; i > S.cursor; i--) if (S.cur[i] != null) { clearSlot(i); return; }
+  };
+  const moveCursor = d => { if (!canInput()) return; S.cursor = (S.cursor + d + S.cur.length) % S.cur.length; renderBoard(); };
+  const slotTap = i => {
+    if (!canInput()) return;
+    if (S.cursor === i && S.cur[i] != null) { clearSlot(i); return; }
+    S.cursor = i; renderBoard();
+  };
+
+  const submit = () => {
+    if (!canInput()) return;
+    ensureAudio();
+    if (S.cur.some(v => v == null)) { flashError(t.fillAll); return; }
+    if (S.phase === 'set') {
+      if (!S.cfg.dup && new Set(S.cur).size < S.cur.length) { flashError(t.noRepeat); return; }
+      S.secret = S.cur.slice(); S.cur = fresh(); S.cursor = 0; S.phase = 'handoff';
+      sfx.lock(); persist(); renderAll(); refreshStatus();
+      show('handoff'); $('start-guess').focus(); announce(`${t.locked} ${t.handoff}`);
+      return;
+    }
+    const g = S.cur.slice(), r = score(g, S.secret);
+    S.guesses.push({ g, ...r }); lastFbRow = S.guesses.length - 1;
+    S.cur = fresh(); S.cursor = 0;
+    const solved = r.b === S.cfg.pegs, outOfTries = S.guesses.length >= S.cfg.tries;
+    if (r.b + r.w === 0) sfx.none();
+    for (let i = 0; i < r.b + r.w; i++) sfx.key(i < r.b ? 'b' : 'w', i);
+    if (solved || outOfTries) { endGame(solved, false); return; }
+    persist(); renderAll(); refreshStatus(); scrollToCurrent();
+    announce(`${t.fbSay(r.b, r.w)}. ${t.guessOf(S.guesses.length + 1, S.cfg.tries)}`);
+  };
+
+  const endGame = (won, gaveUp) => {
+    S.phase = 'over'; S.prev = null; S.won = won; S.gaveUp = gaveUp;
+    save('game.' + S.mode, null); save('active', null);
+    if (S.mode === 'daily') save('dailyResult', { date: S.date, won, rows: S.guesses.map(g => g.g) });
+    if (S.mode === 'daily' || !(gaveUp && S.guesses.length === 0)) record(won, S.guesses.length);
+    reveal = true; winRow = won ? S.guesses.length - 1 : -1;
+    app.classList.remove('dim');
+    renderAll(); reveal = false; winRow = -1;
+    refreshStatus(); scrollToCurrent();
+    if (won) { sfx.win(); confetti(); } else sfx.lose();
+    announce(`${won ? t.won : t.lost} ${t.lostSub}: ${S.secret.map(c => t.colors[c]).join(', ')}`);
+    clearTimeout(overTimer);
+    overTimer = setTimeout(showOver, reducedMotion.matches ? 700 : 1700);
+  };
+
+  const fmtCountdown = () => {
+    const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const s = Math.max(0, Math.floor((mid - now) / 1000));
+    return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(v => String(v).padStart(2, '0')).join(':');
+  };
+  const showOver = () => {
+    clearTimeout(overTimer);
+    const duo = S.mode === 'duo', n = S.guesses.length;
+    $('over-title').textContent = duo ? (S.won ? t.p2won(n) : t.p1won) : (S.won ? '🎉 ' + t.won : t.lost);
+    $('over-sub').textContent = S.won && !duo ? t.wonSub(n) : `${t.lostSub}:`;
+    $('over-code').innerHTML = S.secret.map((c, i) => pegHTML(c, i)).join('');
+    $('over-code').setAttribute('aria-label', `${t.secret}: ${S.secret.map(c => t.colors[c]).join(', ')}`);
+    $('over-code').setAttribute('role', 'img');
+    const st = statOf(S.mode);
+    $('over-stats').hidden = duo;
+    if (!duo) {
+      $('over-stats').innerHTML = [[st.p, t.played], [st.p ? Math.round(st.w / st.p * 100) : 0, t.winPct], [shownStreak(S.mode), t.curStreak], [st.bs, t.bestStreak], [avgOf(st), t.avg]]
+        .map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('');
+    }
+    const daily = S.mode === 'daily';
+    $('again').hidden = daily; $('copy').hidden = !daily; $('over-next').hidden = !daily;
+    $('copy').textContent = t.copy;
+    clearInterval(nextTimer);
+    if (daily) { const tick = () => { $('over-next').textContent = t.nextDaily(fmtCountdown()); }; tick(); nextTimer = setInterval(tick, 1000); }
+    show('over'); (daily ? $('copy') : $('again')).focus();
+    announce(`${$('over-title').textContent}. ${$('over-sub').textContent} ${S.secret.map(c => t.colors[c]).join(', ')}`);
+  };
+  const shareText = () => {
+    const rows = S.guesses.map(g => '●'.repeat(g.b) + '○'.repeat(g.w) + '·'.repeat(S.cfg.pegs - g.b - g.w));
+    return `Code Breaker ${S.date} ${S.won ? S.guesses.length : 'X'}/${S.cfg.tries}\n${rows.join('\n')}`;
+  };
+  const copyResult = () => {
+    const txt = shareText();
+    const done = () => { $('copy').textContent = t.copied; announce(t.copied); setTimeout(() => { $('copy').textContent = t.copy; }, 1600); };
+    const fallback = () => {
+      try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch {}
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback); else fallback(); } catch { fallback(); }
+  };
+
+  const OVERLAYS = ['menu', 'duo', 'handoff', 'pause', 'over'];
+  const show = id => { for (const o of OVERLAYS) $(o).hidden = o !== id; if (id !== 'over') clearInterval(nextTimer); };
+  const overlayOpen = () => OVERLAYS.some(o => !$(o).hidden);
+
+  const setupBoard = () => { renderPalette(); renderAll(); refreshStatus(); };
+  const newGame = (mode, rules) => {
+    clearTimeout(overTimer);
+    S.mode = mode; S.rules = mode === 'duo' ? rules : (RULES[mode] ? mode : 'normal');
+    S.cfg = cfgFor(mode, S.rules);
+    S.date = mode === 'daily' ? today() : null;
+    S.secret = mode === 'daily' ? dailySecret(S.date) : mode === 'duo' ? [] : makeCode(S.cfg, Math.random);
+    S.guesses = []; S.cur = fresh(); S.cursor = 0; S.won = false; S.gaveUp = false; S.prev = null;
+    S.phase = mode === 'duo' ? 'set' : 'play';
+    app.classList.remove('dim');
+    show(null); setupBoard(); persist();
+    announce(`${modeLabel()}. ${baseStatus()[0]}`);
+  };
+  const reviewDaily = res => {
+    S.mode = 'daily'; S.rules = 'normal'; S.cfg = RULES.normal; S.date = res.date; S.secret = dailySecret(res.date);
+    S.guesses = res.rows.map(g => ({ g, ...score(g, S.secret) })); S.cur = fresh(); S.cursor = 0;
+    S.won = !!res.won; S.phase = 'over'; S.prev = null;
+    app.classList.remove('dim'); setupBoard(); showOver();
+  };
+  const dailyDone = () => {
+    const res = load('dailyResult', null);
+    return res && res.date === today() && Array.isArray(res.rows) && res.rows.every(g => validRow(g, RULES.normal, false)) ? res : null;
+  };
+  const enterSaved = () => { app.classList.remove('dim'); show(null); setupBoard(); if (S.phase === 'handoff') { show('handoff'); $('start-guess').focus(); } };
+  const startMode = mode => {
+    ensureAudio();
+    if (mode === 'daily') { const res = dailyDone(); if (res) { reviewDaily(res); return; } }
+    if (restoreGame(mode)) { save('active', mode); enterSaved(); announce(`${modeLabel()}. ${baseStatus()[0]}`); return; }
+    if (mode === 'duo') { renderDuo(); show('duo'); const f = $('duo-modes').querySelector('button'); f && f.focus(); return; }
+    newGame(mode);
+  };
+
+  const pause = (restored = false) => {
+    if (!canInput()) return;
+    S.prev = S.phase; S.phase = 'paused';
+    app.classList.add('dim'); renderHud();
+    $('pause-lead').textContent = restored ? t.restored : t.pausedHint;
+    $('give-up').hidden = S.prev !== 'play';
+    show('pause'); $('resume').focus(); if (!restored) announce(t.paused);
+  };
+  const resume = () => {
+    if (S.phase !== 'paused') return;
+    S.phase = S.prev; S.prev = null;
+    app.classList.remove('dim'); show(null); ensureAudio(); renderAll(); refreshStatus(); scrollToCurrent();
+  };
+  const toMenu = () => {
+    clearTimeout(overTimer);
+    if (S.phase === 'paused') { S.phase = S.prev; S.prev = null; }
+    persist();
+    app.classList.remove('dim');
+    S.phase = 'menu';
+    renderMenu(); renderHud(); setStatus(''); show('menu');
+    const f = $('modes').querySelector('button'); f && f.focus();
+  };
+  const giveUp = () => {
+    if (S.phase !== 'paused' || S.prev !== 'play') return;
+    S.phase = 'play'; show(null); endGame(false, true);
+  };
+
+  const modeBtn = (m, small, desc) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mode-btn'; b.dataset.mode = m;
+    b.innerHTML = `<strong>${ICON[m]} ${t[m]}</strong><span>${desc}</span>${small || ''}`;
+    return b;
+  };
+  const renderMenu = () => {
+    const w = $('modes'); w.innerHTML = '';
+    for (const m of MODES) {
+      const saved = load('game.' + m, null);
+      const resumable = saved && (m !== 'daily' || saved.date === today());
+      let small;
+      if (resumable) small = `<small class="cont">${t.cont}</small>`;
+      else if (m === 'daily' && dailyDone()) small = `<small>${t.doneToday}</small>`;
+      else if (m !== 'duo') { const st = statOf(m); small = `<small>${t.statLine(st.w, shownStreak(m), avgOf(st))}</small>`; }
+      const b = modeBtn(m, small, t[m + 'Desc']);
+      if (m === 'duo') b.classList.add('wide');
+      b.addEventListener('click', () => startMode(m));
+      w.appendChild(b);
+    }
+  };
+  const renderDuo = () => {
+    const w = $('duo-modes'); w.innerHTML = '';
+    for (const r of ['easy', 'normal', 'hard']) {
+      const b = modeBtn(r, '', t[r + 'Desc']);
+      b.classList.toggle('wide', r === 'hard');
+      b.addEventListener('click', () => newGame('duo', r));
+      w.appendChild(b);
+    }
+  };
+
+  // ---------- Pointer: tap or drag pegs ----------
+  let drag = null;
+  const slotAt = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    const s = el && el.closest && el.closest('.row.cur .slot');
+    return s ? +s.dataset.i : -1;
+  };
+  const clearOver = () => board.querySelectorAll('.slot.over').forEach(s => s.classList.remove('over'));
+  const startDrag = (e, color, fromSlot) => {
+    if (!canInput() || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    ensureAudio();
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, color, fromSlot, ghost: null };
+  };
+  palette.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.pal'); if (!b) return;
+    e.preventDefault(); startDrag(e, +b.dataset.c, -1);
+  });
+  palette.addEventListener('click', e => { const b = e.target.closest('.pal'); if (b && e.detail === 0) { ensureAudio(); place(+b.dataset.c); } });
+  board.addEventListener('pointerdown', e => {
+    const s = e.target.closest('.row.cur .slot'); if (!s) return;
+    e.preventDefault(); const i = +s.dataset.i; startDrag(e, S.cur[i], i);
+  });
+  board.addEventListener('click', e => { const s = e.target.closest('.row.cur .slot'); if (s && e.detail === 0) slotTap(+s.dataset.i); });
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.ghost) {
+      if (drag.color == null || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+      const g = document.createElement('div'); g.className = 'drag-ghost'; g.innerHTML = pegHTML(drag.color); document.body.appendChild(g); drag.ghost = g;
+      if (drag.fromSlot >= 0) { const s = board.querySelector(`.row.cur .slot[data-i="${drag.fromSlot}"] .peg`); if (s) s.style.opacity = '.3'; }
+    }
+    drag.ghost.style.transform = `translate(${e.clientX - 23}px, ${e.clientY - 23}px)`;
+    clearOver(); const i = slotAt(e.clientX, e.clientY);
+    if (i >= 0) board.querySelector(`.row.cur .slot[data-i="${i}"]`).classList.add('over');
+  });
+  const endDrag = (e, cancel) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null; clearOver();
+    if (d.ghost) {
+      d.ghost.remove();
+      if (cancel) { renderBoard(); return; }
+      const i = slotAt(e.clientX, e.clientY);
+      if (d.fromSlot >= 0) {
+        if (i >= 0 && i !== d.fromSlot) { const tmp = S.cur[i]; S.cur[i] = S.cur[d.fromSlot]; S.cur[d.fromSlot] = tmp; S.cursor = S.cur[d.fromSlot] == null ? d.fromSlot : nextEmpty(i); popSlot = i; sfx.place(S.cur[i]); renderBoard(); renderHud(); persist(); }
+        else if (i < 0) clearSlot(d.fromSlot);
+        else renderBoard();
+      } else if (i >= 0) place(d.color, i);
+      return;
+    }
+    if (cancel) return;
+    if (d.fromSlot >= 0) slotTap(d.fromSlot); else place(d.color);
+  };
+  addEventListener('pointerup', e => endDrag(e, false));
+  addEventListener('pointercancel', e => endDrag(e, true));
+
+  // ---------- Buttons & keys ----------
+  const setMute = v => { muted = v; save('muted', v); const b = $('mute'); b.textContent = v ? '🔇' : '🔊'; b.setAttribute('aria-pressed', String(v)); };
+  $('mute').addEventListener('click', () => { ensureAudio(); setMute(!muted); });
+  $('pause-btn').addEventListener('click', () => (S.phase === 'paused' ? resume() : pause()));
+  $('del').addEventListener('click', () => { ensureAudio(); backspace(); });
+  $('check').addEventListener('click', submit);
+  $('resume').addEventListener('click', resume);
+  $('quit').addEventListener('click', toMenu);
+  $('give-up').addEventListener('click', giveUp);
+  $('again').addEventListener('click', () => (S.mode === 'duo' ? newGame('duo', S.rules) : newGame(S.mode)));
+  $('copy').addEventListener('click', copyResult);
+  $('to-menu').addEventListener('click', toMenu);
+  $('duo-back').addEventListener('click', toMenu);
+  $('start-guess').addEventListener('click', () => { if (S.phase !== 'handoff') return; S.phase = 'play'; show(null); persist(); renderAll(); refreshStatus(); announce(baseStatus()[0]); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); pause(); } });
+  addEventListener('pagehide', persist);
+  document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'm' && !e.repeat) { ensureAudio(); setMute(!muted); return; }
+    if ((k === 'p' || e.key === 'Escape') && !e.repeat) {
+      if (S.phase === 'paused') resume(); else if (canInput() && !overlayOpen()) pause();
+      return;
+    }
+    if (overlayOpen() || !canInput()) return;
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= S.cfg.colors && !e.repeat) { e.preventDefault(); ensureAudio(); place(n - 1); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); ensureAudio(); backspace(); }
+    else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); submit(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); moveCursor(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); moveCursor(1); }
+  });
+
+  // ---------- Confetti ----------
+  const fx = $('fx');
+  const confetti = () => {
+    if (reducedMotion.matches) return;
+    const c2 = fx.getContext('2d'); if (!c2) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    fx.width = W * dpr; fx.height = H * dpr; c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const parts = Array.from({ length: 140 }, () => ({
+      x: W / 2 + (Math.random() - .5) * W * .3, y: H * .35, vx: (Math.random() - .5) * 900, vy: -300 - Math.random() * 700,
+      r: Math.random() * 6, vr: (Math.random() - .5) * 12, s: 5 + Math.random() * 6, c: COLORS[Math.floor(Math.random() * 8)].c,
+    }));
+    let last = performance.now(); const t0 = last;
+    const step = now => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      c2.clearRect(0, 0, W, H);
+      for (const p of parts) {
+        p.vy += 1100 * dt; p.vx *= .99; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+        c2.save(); c2.translate(p.x, p.y); c2.rotate(p.r); c2.fillStyle = p.c; c2.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); c2.restore();
+      }
+      if (now - t0 < 2800) requestAnimationFrame(step); else c2.clearRect(0, 0, W, H);
+    };
+    requestAnimationFrame(step);
+  };
+
+  // ---------- Boot ----------
+  setMute(muted);
+  const active = load('active', null);
+  if (MODES.includes(active) && restoreGame(active)) {
+    setupBoard();
+    if (S.phase === 'handoff') { show('handoff'); $('start-guess').focus(); }
+    else pause(true);
+  } else {
+    save('active', null);
+    S.cfg = RULES.normal; S.cur = fresh();
+    setupBoard(); renderMenu(); show('menu');
+  }
+})();
+</script>
+</body>
+</html>

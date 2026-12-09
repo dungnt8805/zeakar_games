@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Light Cycles</title>
+<style>
+:root {
+  --bg: #04050d;
+  --ink: #e9f3ff;
+  --muted: #8ea3c9;
+  --cyan: #2ef6ff;
+  --cyan-dark: #0f97a8;
+  --pink: #ff3dd8;
+  --amber: #ffb42e;
+  --lime: #8cff3d;
+  --panel: #0a1029;
+  --panel-2: #141e48;
+  --line: #24357a;
+  --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { font-family: var(--font); color: var(--ink); background: var(--bg); overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+canvas#canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+canvas#canvas:focus-visible { outline: none; }
+#safe { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); visibility: hidden; pointer-events: none; }
+
+.hud { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); pointer-events: none; }
+.hud[hidden], .hud [hidden] { display: none !important; }
+.iconbtn { pointer-events: auto; flex: none; width: 38px; height: 38px; border-radius: 12px; background: #0b1230e0; border: 1px solid #ffffff1c; display: grid; place-items: center; font-size: 16px; }
+.iconbtn svg { width: 14px; height: 14px; fill: #fff; }
+.card { flex: none; display: grid; padding: 3px 10px; min-width: 54px; border-radius: 12px; background: #0b1230e0; border: 1px solid #ffffff1c; text-align: center; }
+.card small { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.card strong { font-size: 17px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pips { display: flex; gap: 4px; flex: none; }
+.pip { display: flex; align-items: center; gap: 5px; padding: 0 9px; height: 38px; border-radius: 12px; background: #0b1230e0; border: 1px solid #ffffff1c; font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.pip i { width: 11px; height: 11px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.pip.out { opacity: .4; }
+.grow { flex: 1; }
+.boostbtn { pointer-events: auto; flex: none; position: relative; width: 38px; height: 38px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p, 1) * 1turn), #ffffff26 0); display: grid; place-items: center; }
+.boostbtn::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #0b1230; }
+.boostbtn svg { position: relative; width: 18px; height: 18px; fill: var(--c); opacity: .45; }
+.boostbtn.ready svg { opacity: 1; filter: drop-shadow(0 0 4px var(--c)); }
+.boostbtn.on::before { background: #1d2a66; }
+
+.count { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: clamp(56px, 18vmin, 140px); font-weight: 900; color: #fff; text-shadow: 0 0 18px var(--cyan), 0 0 40px var(--cyan); pointer-events: none; opacity: 0; }
+.count.show { opacity: 1; animation: pop .8s ease-out both; }
+@keyframes pop { from { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } 25% { opacity: 1; } to { transform: translate(-50%, -50%) scale(1); } }
+.toast { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); padding: 8px 16px; border-radius: 99px; background: #0b1230ee; border: 1px solid #ffffff26; color: #fff; font-size: 15px; font-weight: 800; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.toast.show { opacity: 1; }
+
+.overlay { position: fixed; inset: 0; display: flex; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background: #02030aa0; overflow: auto; }
+.overlay[hidden] { display: none; }
+.panel { margin: auto; width: min(100%, 400px); padding: 18px 18px 16px; border-radius: 24px; background: linear-gradient(180deg, #111a45, var(--panel)); border: 1px solid var(--line); text-align: center; box-shadow: 0 0 0 1px #2ef6ff22, 0 24px 60px #000c, 0 0 40px #2ef6ff1a; animation: rise .3s ease-out; }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } }
+.logo { display: block; width: 150px; height: 50px; margin: 0 auto 4px; }
+.panel h1 { font-size: clamp(32px, 10vw, 44px); font-weight: 900; letter-spacing: -.02em; line-height: 1.05; color: #fff; text-shadow: 0 0 12px var(--cyan); }
+.panel h1 span { color: var(--pink); text-shadow: 0 0 12px var(--pink); }
+.panel h2 { font-size: 26px; font-weight: 900; line-height: 1.15; }
+.panel p { margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.panel .small { font-size: 12px; }
+.panel h3 { margin: 10px 0 5px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.menu { display: grid; grid-template-areas: "intro" "opts" "go"; width: min(100%, 420px); }
+.menu .intro { grid-area: intro; } .menu .opts { grid-area: opts; min-width: 0; } .menu .go { grid-area: go; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.choice { min-width: 0; padding: 7px 4px 6px; border-radius: 13px; background: var(--panel-2); border: 2px solid transparent; display: grid; gap: 1px; align-content: center; }
+.choice b { font-size: 14px; font-weight: 900; line-height: 1.15; }
+.choice small { font-size: 11px; font-weight: 700; color: var(--muted); line-height: 1.2; }
+.choice[aria-checked="true"] { border-color: var(--cyan); background: #0d3550; box-shadow: 0 0 12px #2ef6ff44; }
+.choice[aria-checked="true"] small { color: #c4fbff; }
+.optrow[hidden] { display: none; }
+.btn { display: block; width: 100%; margin-top: 12px; padding: 13px 10px; border-radius: 15px; background: var(--cyan); color: #03222a; font-size: 19px; font-weight: 900; box-shadow: 0 5px 0 var(--cyan-dark), 0 0 22px #2ef6ff55; }
+.btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--cyan-dark); }
+.btn.ghost { background: var(--panel-2); color: var(--ink); box-shadow: 0 4px 0 #070c22; font-size: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.actions .btn { flex: 1 1 130px; }
+.best { margin-top: 8px !important; font-weight: 700; color: #c9d6ee !important; }
+.results { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 6px; margin-top: 12px; }
+.results div { padding: 7px 2px; border-radius: 12px; background: var(--panel-2); min-width: 0; border-top: 3px solid var(--c, transparent); }
+.results small { display: block; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 3px; }
+.results strong { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; margin: 10px 3px 0 !important; padding: 5px 14px; border-radius: 99px; background: var(--amber); color: #3a2600 !important; font-weight: 800; font-size: 13px !important; }
+.badge[hidden] { display: none; }
+.end-art { font-size: 44px; line-height: 1; margin-bottom: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (min-aspect-ratio: 5/4) and (min-width: 560px) and (max-height: 620px) {
+  .menu { width: min(100%, 760px); grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: 1fr auto; grid-template-areas: "intro opts" "go opts"; column-gap: 22px; }
+  .menu .intro { align-self: center; }
+}
+@media (max-height: 620px) { .logo { display: none; } }
+@media (max-height: 520px) { .panel { padding: 12px 14px; } .panel h3 { margin: 7px 0 4px; } .menu .tag { font-size: 13px; } }
+@media (max-height: 460px) {
+  .panel h1 { font-size: 28px; } .panel h2 { font-size: 22px; }
+  .panel p { font-size: 12px; margin-top: 4px; }
+  .btn { padding: 10px; font-size: 17px; margin-top: 8px; }
+  .choice { padding: 5px 3px 4px; } .choice b { font-size: 13px; }
+  .end-art { display: none; } .results { margin-top: 8px; } .results strong { font-size: 17px; }
+}
+@media (max-height: 380px) { .menu .tag { display: none; } .choice small { font-size: 10px; } }
+@media (max-width: 430px) {
+  .hud { gap: 4px; } .iconbtn, .boostbtn { width: 34px; height: 34px; } .pip { height: 34px; padding: 0 5px; font-size: 15px; gap: 3px; } .pip i { width: 8px; height: 8px; } .pips { gap: 3px; }
+  .card { min-width: 0; padding: 2px 7px; } .card strong { font-size: 15px; }
+}
+@media (min-width: 1000px) and (min-height: 700px) {
+  .card strong, .pip { font-size: 20px; } .iconbtn, .boostbtn, .pip { height: 44px; } .iconbtn, .boostbtn { width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .count.show { opacity: 1; } }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" role="img" data-i18n-label="canvas"></canvas>
+<div id="safe" aria-hidden="true"></div>
+
+<div class="hud" id="hud" hidden>
+  <button type="button" class="iconbtn" id="pause-btn" data-i18n-label="pause"><svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.6" height="12" rx="1.2"/><rect x="8.4" y="1" width="3.6" height="12" rx="1.2"/></svg></button>
+  <div class="card"><small id="h-label"></small><strong id="h-main">1</strong></div>
+  <div class="card" id="h-time-card"><small data-i18n="time"></small><strong id="h-time">0:00</strong></div>
+  <div class="pips" id="pips" aria-hidden="true"></div>
+  <div class="grow"></div>
+  <button type="button" class="boostbtn" id="boost1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 13.6h6.3L9 22l10-12.2h-6.4z"/></svg></button>
+  <button type="button" class="boostbtn" id="boost2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 13.6h6.3L9 22l10-12.2h-6.4z"/></svg></button>
+  <button type="button" class="iconbtn" id="mute-btn" data-i18n-label="mute">🔊</button>
+</div>
+<div class="count" id="count" aria-hidden="true"></div>
+<div class="toast" id="toast" aria-hidden="true"></div>
+
+<div class="overlay" id="menu">
+  <div class="panel menu" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+    <div class="intro">
+      <svg class="logo" viewBox="0 0 150 50" aria-hidden="true">
+        <path d="M6 40 H54 V12 H96" stroke="#2ef6ff" stroke-opacity=".3" stroke-width="9" fill="none"/>
+        <path d="M6 40 H54 V12 H96" stroke="#2ef6ff" stroke-width="3.5" fill="none"/>
+        <path d="M144 10 H118 V38 H82" stroke="#ff3dd8" stroke-opacity=".3" stroke-width="9" fill="none"/>
+        <path d="M144 10 H118 V38 H82" stroke="#ff3dd8" stroke-width="3.5" fill="none"/>
+        <rect x="94" y="8" width="12" height="8" rx="3" fill="#fff"/><rect x="72" y="34" width="12" height="8" rx="3" fill="#fff"/>
+      </svg>
+      <h1 id="menu-title">Light <span>Cycles</span></h1>
+      <p class="tag" data-i18n="tagline"></p>
+    </div>
+    <div class="opts">
+      <h3 id="mode-h" data-i18n="mode"></h3>
+      <div class="choices" id="modes" role="radiogroup" aria-labelledby="mode-h"></div>
+      <div class="optrow" id="rivals-row">
+        <h3 id="rivals-h" data-i18n="rivals"></h3>
+        <div class="choices" id="rivals" role="radiogroup" aria-labelledby="rivals-h"></div>
+      </div>
+      <div class="optrow" id="levels-row">
+        <h3 id="level-h" data-i18n="level"></h3>
+        <div class="choices" id="levels" role="radiogroup" aria-labelledby="level-h"></div>
+      </div>
+      <p class="small" id="help"></p>
+    </div>
+    <div class="go">
+      <button type="button" class="btn" id="play" data-i18n="play"></button>
+      <p class="small best" id="menu-best"></p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="paused" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="paused-title">
+    <h2 id="paused-title" data-i18n="paused"></h2>
+    <div class="actions"><button type="button" class="btn" id="resume" data-i18n="resume"></button><button type="button" class="btn ghost" id="quit" data-i18n="menu"></button></div>
+  </div>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="over-title">
+    <div class="end-art" id="end-art" aria-hidden="true"></div>
+    <h2 id="over-title"></h2>
+    <p id="end-sub"></p>
+    <div class="results" id="results"></div>
+    <p class="badge" id="new-best" data-i18n="newBest" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn" id="again" data-i18n="again"></button>
+      <button type="button" class="btn ghost" id="to-menu" data-i18n="menu"></button>
+    </div>
+  </div>
+</div>
+<p class="sr-only" id="announcer" aria-live="polite"></p>
+
+<script>
+(() => {
+  const I18N = {
+    en: {
+      tagline: 'Race a light cycle around a neon arena. Your trail is a solid wall — box rivals in and be the last rider standing.',
+      mode: 'Mode', modes: { arena: 'Arena', survival: 'Survival', duel: '2 Players' }, modeInfo: { arena: 'First to 3 rounds', survival: 'Endless waves', duel: 'One device' },
+      rivals: 'Rivals', riders: n => (n === 1 ? '1 rider' : `${n} riders`),
+      level: 'Level', levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard' }, levelInfo: { easy: 'Wanders', normal: 'Chases you', hard: 'Cuts you off' },
+      play: 'Play', bestLine: n => `Best survival: ${n} ${n === 1 ? 'wave' : 'waves'}`,
+      helpKeys: 'Arrow keys or WASD turn · Space or Shift boosts · P pauses · M mutes',
+      helpTouch: 'Swipe to turn · tap to boost',
+      helpDuelKeys: 'Player 1: WASD + Space · Player 2: arrows + Enter · P pauses',
+      helpDuelTouch: 'Each player swipes on their own half of the screen · tap your half to boost',
+      pause: 'Pause', paused: 'Paused', resume: 'Resume', menu: 'Menu', again: 'Play again', boost: 'Boost',
+      mute: 'Sound on or off', soundOn: 'Sound: on', soundOff: 'Sound: off',
+      round: 'Round', wave: 'Wave', roundN: n => `Round ${n}`, waveN: n => `Wave ${n}`, time: 'Time', waves: 'Waves', best: 'Best', go: 'Go!',
+      you: 'You', p1: 'Player 1', p2: 'Player 2', names: ['Cyan', 'Pink', 'Amber', 'Lime'],
+      crashed: n => `${n} crashed`, youCrashed: 'You crashed!', roundTo: n => `${n} takes the round`, youRound: 'You take the round!', draw: 'Everyone crashed — no point',
+      matchTo: n => `${n} wins the match!`, youWin: 'You win the match!', youLose: 'Match lost', waveClear: n => `Wave ${n} cleared!`,
+      gameOver: 'Game over', survived: (w, s) => `You cleared ${w} ${w === 1 ? 'wave' : 'waves'} in ${s}.`, newBest: 'New best!', wins: 'Wins',
+      watching: 'Out! Fast-forwarding the round…',
+      canvas: 'Light Cycles: a neon grid arena seen from above where light cycles leave solid trails and try to make each other crash',
+    },
+    vi: {
+      tagline: 'Phóng mô tô ánh sáng quanh đấu trường neon. Vệt sáng bạn để lại là bức tường cứng — hãy vây đối thủ và trụ lại đến cuối cùng.',
+      mode: 'Chế độ', modes: { arena: 'Đấu trường', survival: 'Sinh tồn', duel: '2 người' }, modeInfo: { arena: 'Thắng 3 hiệp trước', survival: 'Đợt vô tận', duel: 'Chung một máy' },
+      rivals: 'Đối thủ', riders: n => `${n} tay đua`,
+      level: 'Cấp độ', levels: { easy: 'Dễ', normal: 'Vừa', hard: 'Khó' }, levelInfo: { easy: 'Chạy lang thang', normal: 'Đuổi theo bạn', hard: 'Chặn đầu bạn' },
+      play: 'Chơi', bestLine: n => `Sinh tồn tốt nhất: ${n} đợt`,
+      helpKeys: 'Phím mũi tên hoặc WASD để rẽ · Space hoặc Shift để tăng tốc · P tạm dừng · M tắt tiếng',
+      helpTouch: 'Vuốt để rẽ · chạm để tăng tốc',
+      helpDuelKeys: 'Người chơi 1: WASD + Space · Người chơi 2: phím mũi tên + Enter · P tạm dừng',
+      helpDuelTouch: 'Mỗi người vuốt trên nửa màn hình của mình · chạm nửa của bạn để tăng tốc',
+      pause: 'Tạm dừng', paused: 'Đang tạm dừng', resume: 'Tiếp tục', menu: 'Menu', again: 'Chơi lại', boost: 'Tăng tốc',
+      mute: 'Bật hoặc tắt âm thanh', soundOn: 'Âm thanh: bật', soundOff: 'Âm thanh: tắt',
+      round: 'Hiệp', wave: 'Đợt', roundN: n => `Hiệp ${n}`, waveN: n => `Đợt ${n}`, time: 'Thời gian', waves: 'Số đợt', best: 'Kỷ lục', go: 'Xuất phát!',
+      you: 'Bạn', p1: 'Người chơi 1', p2: 'Người chơi 2', names: ['Xanh lam', 'Hồng', 'Cam', 'Xanh lá'],
+      crashed: n => `${n} đã đâm`, youCrashed: 'Bạn đã đâm!', roundTo: n => `${n} thắng hiệp này`, youRound: 'Bạn thắng hiệp này!', draw: 'Tất cả đều đâm — không ai ghi điểm',
+      matchTo: n => `${n} thắng chung cuộc!`, youWin: 'Bạn thắng chung cuộc!', youLose: 'Thua trận rồi', waveClear: n => `Vượt qua đợt ${n}!`,
+      gameOver: 'Kết thúc', survived: (w, s) => `Bạn đã vượt ${w} đợt trong ${s}.`, newBest: 'Kỷ lục mới!', wins: 'Thắng',
+      watching: 'Bị loại! Tua nhanh phần còn lại của hiệp…',
+      canvas: 'Light Cycles: đấu trường lưới neon nhìn từ trên cao, nơi các mô tô ánh sáng để lại vệt tường cứng và tìm cách khiến nhau đâm vào',
+    },
+    zh: {
+      tagline: '驾驶光速摩托驰骋霓虹竞技场。你留下的光迹就是坚固的墙——把对手围住，成为最后的幸存者。',
+      mode: '模式', modes: { arena: '竞技场', survival: '生存', duel: '双人' }, modeInfo: { arena: '先赢 3 回合', survival: '无尽波次', duel: '同一设备' },
+      rivals: '对手', riders: n => `${n} 名车手`,
+      level: '难度', levels: { easy: '简单', normal: '普通', hard: '困难' }, levelInfo: { easy: '随意游走', normal: '追逐你', hard: '拦截你' },
+      play: '开始', bestLine: n => `生存最佳：${n} 波`,
+      helpKeys: '方向键或 WASD 转向 · 空格或 Shift 加速 · P 暂停 · M 静音',
+      helpTouch: '滑动转向 · 轻点加速',
+      helpDuelKeys: '玩家 1：WASD + 空格 · 玩家 2：方向键 + Enter · P 暂停',
+      helpDuelTouch: '每位玩家在自己的半边屏幕滑动 · 轻点自己的半边加速',
+      pause: '暂停', paused: '已暂停', resume: '继续', menu: '菜单', again: '再玩一次', boost: '加速',
+      mute: '开关声音', soundOn: '声音：开', soundOff: '声音：关',
+      round: '回合', wave: '波次', roundN: n => `第 ${n} 回合`, waveN: n => `第 ${n} 波`, time: '时间', waves: '波数', best: '最佳', go: '出发！',
+      you: '你', p1: '玩家 1', p2: '玩家 2', names: ['青色', '粉色', '琥珀', '青柠'],
+      crashed: n => `${n}撞毁了`, youCrashed: '你撞毁了！', roundTo: n => `${n}赢下本回合`, youRound: '你赢下本回合！', draw: '全员撞毁——本回合无人得分',
+      matchTo: n => `${n}赢得比赛！`, youWin: '你赢得了比赛！', youLose: '比赛失利', waveClear: n => `第 ${n} 波已清除！`,
+      gameOver: '游戏结束', survived: (w, s) => `你在 ${s} 内闯过了 ${w} 波。`, newBest: '新纪录！', wins: '胜场',
+      watching: '出局！快进本回合剩余部分…',
+      canvas: 'Light Cycles：俯视的霓虹网格竞技场，光速摩托留下坚固的光墙并设法让对手撞毁',
+    },
+    fr: {
+      tagline: 'Pilotez une moto de lumière dans une arène néon. Votre traînée est un mur solide : enfermez vos rivaux et soyez le dernier en piste.',
+      mode: 'Mode', modes: { arena: 'Arène', survival: 'Survie', duel: '2 joueurs' }, modeInfo: { arena: 'Premier à 3 manches', survival: 'Vagues sans fin', duel: 'Un seul appareil' },
+      rivals: 'Rivaux', riders: n => (n === 1 ? '1 pilote' : `${n} pilotes`),
+      level: 'Niveau', levels: { easy: 'Facile', normal: 'Normal', hard: 'Difficile' }, levelInfo: { easy: 'Erre au hasard', normal: 'Vous poursuit', hard: 'Vous coupe la route' },
+      play: 'Jouer', bestLine: n => `Record en survie : ${n} vague${n > 1 ? 's' : ''}`,
+      helpKeys: 'Flèches ou WASD pour tourner · Espace ou Maj pour le turbo · P pause · M son',
+      helpTouch: 'Glissez pour tourner · touchez pour le turbo',
+      helpDuelKeys: 'Joueur 1 : WASD + Espace · Joueur 2 : flèches + Entrée · P pause',
+      helpDuelTouch: 'Chaque joueur glisse sur sa moitié de l’écran · touchez votre moitié pour le turbo',
+      pause: 'Pause', paused: 'En pause', resume: 'Reprendre', menu: 'Menu', again: 'Rejouer', boost: 'Turbo',
+      mute: 'Activer ou couper le son', soundOn: 'Son : activé', soundOff: 'Son : coupé',
+      round: 'Manche', wave: 'Vague', roundN: n => `Manche ${n}`, waveN: n => `Vague ${n}`, time: 'Temps', waves: 'Vagues', best: 'Record', go: 'Partez !',
+      you: 'Vous', p1: 'Joueur 1', p2: 'Joueur 2', names: ['Cyan', 'Rose', 'Ambre', 'Lime'],
+      crashed: n => `${n} s’est écrasé`, youCrashed: 'Vous vous êtes écrasé !', roundTo: n => `${n} remporte la manche`, youRound: 'Vous remportez la manche !', draw: 'Tout le monde s’est écrasé : manche nulle',
+      matchTo: n => `${n} remporte le match !`, youWin: 'Vous remportez le match !', youLose: 'Match perdu', waveClear: n => `Vague ${n} terminée !`,
+      gameOver: 'Partie terminée', survived: (w, s) => `Vous avez passé ${w} vague${w > 1 ? 's' : ''} en ${s}.`, newBest: 'Nouveau record !', wins: 'Victoires',
+      watching: 'Éliminé ! Avance rapide jusqu’à la fin de la manche…',
+      canvas: 'Light Cycles : une arène quadrillée néon vue de dessus où des motos de lumière laissent des murs solides et tentent de se faire percuter',
+    },
+    th: {
+      tagline: 'ขี่มอเตอร์ไซค์แสงในสนามนีออน เส้นแสงที่คุณทิ้งไว้คือกำแพงแข็ง ล้อมคู่แข่งให้จนมุมและเป็นคนสุดท้ายที่รอด',
+      mode: 'โหมด', modes: { arena: 'อารีน่า', survival: 'เอาตัวรอด', duel: '2 ผู้เล่น' }, modeInfo: { arena: 'ชนะ 3 รอบก่อน', survival: 'คลื่นไม่รู้จบ', duel: 'เครื่องเดียวกัน' },
+      rivals: 'คู่แข่ง', riders: n => `${n} คัน`,
+      level: 'ระดับ', levels: { easy: 'ง่าย', normal: 'ปกติ', hard: 'ยาก' }, levelInfo: { easy: 'ขี่ไปเรื่อย ๆ', normal: 'ไล่ตามคุณ', hard: 'ตัดหน้าคุณ' },
+      play: 'เล่น', bestLine: n => `เอาตัวรอดสูงสุด: ${n} คลื่น`,
+      helpKeys: 'ปุ่มลูกศรหรือ WASD เพื่อเลี้ยว · Space หรือ Shift เพื่อเร่ง · P หยุด · M ปิดเสียง',
+      helpTouch: 'ปัดเพื่อเลี้ยว · แตะเพื่อเร่ง',
+      helpDuelKeys: 'ผู้เล่น 1: WASD + Space · ผู้เล่น 2: ลูกศร + Enter · P หยุด',
+      helpDuelTouch: 'ผู้เล่นแต่ละคนปัดบนครึ่งจอของตัวเอง · แตะครึ่งของคุณเพื่อเร่ง',
+      pause: 'หยุดชั่วคราว', paused: 'หยุดชั่วคราว', resume: 'เล่นต่อ', menu: 'เมนู', again: 'เล่นอีกครั้ง', boost: 'เร่ง',
+      mute: 'เปิดหรือปิดเสียง', soundOn: 'เสียง: เปิด', soundOff: 'เสียง: ปิด',
+      round: 'รอบ', wave: 'คลื่น', roundN: n => `รอบ ${n}`, waveN: n => `คลื่น ${n}`, time: 'เวลา', waves: 'คลื่น', best: 'สูงสุด', go: 'ไป!',
+      you: 'คุณ', p1: 'ผู้เล่น 1', p2: 'ผู้เล่น 2', names: ['ฟ้า', 'ชมพู', 'อำพัน', 'เขียวมะนาว'],
+      crashed: n => `${n} ชนแล้ว`, youCrashed: 'คุณชนแล้ว!', roundTo: n => `${n} ชนะรอบนี้`, youRound: 'คุณชนะรอบนี้!', draw: 'ชนกันหมด รอบนี้ไม่มีใครได้แต้ม',
+      matchTo: n => `${n} ชนะการแข่งขัน!`, youWin: 'คุณชนะการแข่งขัน!', youLose: 'แพ้การแข่งขัน', waveClear: n => `ผ่านคลื่น ${n} แล้ว!`,
+      gameOver: 'จบเกม', survived: (w, s) => `คุณผ่าน ${w} คลื่นในเวลา ${s}`, newBest: 'สถิติใหม่!', wins: 'ชนะ',
+      watching: 'ตกรอบ! กรอเร็วส่วนที่เหลือของรอบ…',
+      canvas: 'Light Cycles: สนามตารางนีออนมองจากด้านบน มอเตอร์ไซค์แสงทิ้งกำแพงแสงไว้และพยายามทำให้กันและกันชน',
+    },
+    ja: {
+      tagline: 'ネオンのアリーナを光のバイクで駆け抜けよう。走った跡はそのまま固い壁に。ライバルを囲い込み、最後まで生き残れ。',
+      mode: 'モード', modes: { arena: 'アリーナ', survival: 'サバイバル', duel: '2人対戦' }, modeInfo: { arena: '3ラウンド先取', survival: 'エンドレス', duel: '1台で対戦' },
+      rivals: 'ライバル', riders: n => `${n}台`,
+      level: 'レベル', levels: { easy: 'かんたん', normal: 'ふつう', hard: 'むずかしい' }, levelInfo: { easy: 'ふらふら走る', normal: '追いかけてくる', hard: '進路をふさぐ' },
+      play: 'プレイ', bestLine: n => `サバイバル最高：${n} ウェーブ`,
+      helpKeys: '矢印キーか WASD で曲がる · Space か Shift でブースト · P 一時停止 · M 消音',
+      helpTouch: 'スワイプで曲がる · タップでブースト',
+      helpDuelKeys: 'プレイヤー1：WASD + Space · プレイヤー2：矢印キー + Enter · P 一時停止',
+      helpDuelTouch: 'それぞれ自分側の半分の画面でスワイプ · 自分側をタップでブースト',
+      pause: '一時停止', paused: '一時停止中', resume: '再開', menu: 'メニュー', again: 'もう一度', boost: 'ブースト',
+      mute: 'サウンドのオン・オフ', soundOn: 'サウンド：オン', soundOff: 'サウンド：オフ',
+      round: 'ラウンド', wave: 'ウェーブ', roundN: n => `ラウンド ${n}`, waveN: n => `ウェーブ ${n}`, time: 'タイム', waves: 'ウェーブ', best: 'ベスト', go: 'ゴー！',
+      you: 'あなた', p1: 'プレイヤー1', p2: 'プレイヤー2', names: ['シアン', 'ピンク', 'アンバー', 'ライム'],
+      crashed: n => `${n}がクラッシュ`, youCrashed: 'クラッシュ！', roundTo: n => `${n}がラウンド獲得`, youRound: 'ラウンド獲得！', draw: '全員クラッシュ — 引き分け',
+      matchTo: n => `${n}の勝利！`, youWin: 'あなたの勝利！', youLose: '敗北…', waveClear: n => `ウェーブ ${n} クリア！`,
+      gameOver: 'ゲームオーバー', survived: (w, s) => `${s} で ${w} ウェーブをクリアしました。`, newBest: '自己ベスト更新！', wins: '勝ち',
+      watching: '脱落！ 残りのラウンドを早送り中…',
+      canvas: 'Light Cycles — 上から見たネオンのグリッドアリーナ。光のバイクが固い壁を残しながら相手をクラッシュさせ合う',
+    },
+    ko: {
+      tagline: '네온 경기장에서 라이트 사이클을 몰아 보세요. 지나간 자리는 단단한 벽이 됩니다. 라이벌을 가두고 끝까지 살아남으세요.',
+      mode: '모드', modes: { arena: '아레나', survival: '서바이벌', duel: '2인 플레이' }, modeInfo: { arena: '3라운드 선승', survival: '끝없는 웨이브', duel: '한 기기로 대결' },
+      rivals: '라이벌', riders: n => `${n}명`,
+      level: '난이도', levels: { easy: '쉬움', normal: '보통', hard: '어려움' }, levelInfo: { easy: '어슬렁거림', normal: '나를 추격', hard: '길을 막음' },
+      play: '플레이', bestLine: n => `서바이벌 최고: ${n}웨이브`,
+      helpKeys: '방향키나 WASD로 회전 · Space나 Shift로 부스트 · P 일시 정지 · M 음소거',
+      helpTouch: '스와이프로 회전 · 탭하면 부스트',
+      helpDuelKeys: '플레이어 1: WASD + Space · 플레이어 2: 방향키 + Enter · P 일시 정지',
+      helpDuelTouch: '각자 자기 쪽 절반 화면에서 스와이프 · 자기 쪽을 탭하면 부스트',
+      pause: '일시 정지', paused: '일시 정지', resume: '계속하기', menu: '메뉴', again: '다시 하기', boost: '부스트',
+      mute: '소리 켜기/끄기', soundOn: '소리: 켜짐', soundOff: '소리: 꺼짐',
+      round: '라운드', wave: '웨이브', roundN: n => `라운드 ${n}`, waveN: n => `웨이브 ${n}`, time: '시간', waves: '웨이브', best: '최고', go: '출발!',
+      you: '나', p1: '플레이어 1', p2: '플레이어 2', names: ['시안', '핑크', '앰버', '라임'],
+      crashed: n => `${n} 충돌!`, youCrashed: '충돌했어요!', roundTo: n => `${n} 라운드 승리`, youRound: '라운드 승리!', draw: '모두 충돌 — 무승부',
+      matchTo: n => `${n} 최종 승리!`, youWin: '최종 승리!', youLose: '패배했어요', waveClear: n => `웨이브 ${n} 클리어!`,
+      gameOver: '게임 오버', survived: (w, s) => `${s} 동안 ${w}웨이브를 클리어했어요.`, newBest: '최고 기록!', wins: '승리',
+      watching: '탈락! 남은 라운드를 빨리 감기 중…',
+      canvas: 'Light Cycles: 위에서 내려다본 네온 격자 경기장에서 라이트 사이클이 단단한 빛의 벽을 남기며 서로를 충돌시키려 합니다',
+    },
+  };
+  const requested = new URLSearchParams(location.search).get('lang');
+  const lang = I18N[requested] ? requested : 'en';
+  const t = I18N[lang];
+  document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t[el.dataset.i18n];
+  for (const el of document.querySelectorAll('[data-i18n-label]')) el.setAttribute('aria-label', t[el.dataset.i18nLabel]);
+
+  // ---------- storage ----------
+  const KEY = s => `milaan.lightCycles.${s}`;
+  const sget = k => { try { return localStorage.getItem(KEY(k)); } catch { return null; } };
+  const sset = (k, v) => { try { localStorage.setItem(KEY(k), v); } catch {} };
+  let best = parseInt(sget('best'), 10);
+  if (!Number.isFinite(best) || best < 0) best = 0;
+  let muted = sget('muted') === '1';
+  const prefs = { mode: 'arena', rivals: 2, level: 'normal' };
+  try { const p = JSON.parse(sget('prefs') || '{}'); if (['arena', 'survival', 'duel'].includes(p.mode)) prefs.mode = p.mode; if ([1, 2, 3].includes(p.rivals)) prefs.rivals = p.rivals; if (['easy', 'normal', 'hard'].includes(p.level)) prefs.level = p.level; } catch {}
+  const savePrefs = () => sset('prefs', JSON.stringify(prefs));
+
+  const $ = id => document.getElementById(id);
+  const canvas = $('canvas'), ctx = canvas.getContext('2d');
+  const bg = document.createElement('canvas'), bctx = bg.getContext('2d');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const announce = s => { $('announcer').textContent = ''; setTimeout(() => { $('announcer').textContent = s; }, 30); };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  const COLORS = ['#2ef6ff', '#ff3dd8', '#ffb42e', '#8cff3d'];
+  const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const WIN_ROUNDS = 3, COUNT = 2.4, BOOST_T = 0.9, BOOST_CD = 4.5, BOOST_MUL = 1.75;
+  const AI = {
+    easy: { look: 14, chase: 0, terr: 0, headOn: 0, noise: 16, straight: 10, blunder: 0.03, boost: 0 },
+    normal: { look: 110, chase: 6, terr: 0, headOn: 150, noise: 4, straight: 3, blunder: 0.004, boost: 0.05 },
+    hard: { look: 1e9, chase: 1.5, terr: 1.2, headOn: 600, noise: 1.5, straight: 2, blunder: 0, boost: 0.15 },
+  };
+
+  // ---------- audio ----------
+  let actx = null, hum = null;
+  function audio() {
+    if (muted) return null;
+    try {
+      if (!actx) {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        const g = actx.createGain(); g.gain.value = 0;
+        const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 6;
+        const o1 = actx.createOscillator(), o2 = actx.createOscillator();
+        o1.type = 'sawtooth'; o2.type = 'sawtooth'; o1.frequency.value = 55; o2.frequency.value = 55.6;
+        o1.connect(f); o2.connect(f); f.connect(g); g.connect(actx.destination); o1.start(); o2.start();
+        hum = { g, f, o1, o2 };
+      }
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    } catch { return null; }
+  }
+  function tone(freq, dur, type = 'square', vol = 0.06, slide = 0, delay = 0) {
+    const a = audio(); if (!a) return;
+    const o = a.createOscillator(), g = a.createGain(), n = a.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(freq, n);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), n + dur);
+    g.gain.setValueAtTime(0.0001, n); g.gain.linearRampToValueAtTime(vol, n + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, n + dur);
+    o.connect(g); g.connect(a.destination); o.start(n); o.stop(n + dur + 0.03);
+  }
+  function noise(dur, vol, freq) {
+    const a = audio(); if (!a) return;
+    const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8; g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+  }
+  const sfx = {
+    beep: () => tone(440, 0.14, 'square', 0.05),
+    go: () => tone(880, 0.3, 'square', 0.06),
+    crash: () => { noise(0.5, 0.5, 900); tone(220, 0.5, 'sawtooth', 0.09, -180); },
+    boost: () => tone(160, 0.35, 'sawtooth', 0.05, 500),
+    win: () => { tone(523, 0.12, 'triangle', 0.08); tone(659, 0.12, 'triangle', 0.08, 0, 0.1); tone(784, 0.25, 'triangle', 0.08, 0, 0.2); },
+    lose: () => { tone(392, 0.2, 'triangle', 0.08); tone(311, 0.35, 'triangle', 0.08, 0, 0.18); },
+    turn: () => tone(1400, 0.03, 'square', 0.015),
+  };
+  function setHum(level, pitch) {
+    if (!hum || !actx) return;
+    const n = actx.currentTime, v = muted ? 0 : level;
+    hum.g.gain.setTargetAtTime(v, n, 0.08);
+    hum.o1.frequency.setTargetAtTime(55 * pitch, n, 0.1); hum.o2.frequency.setTargetAtTime(55.6 * pitch, n, 0.1);
+    hum.f.frequency.setTargetAtTime(380 * pitch, n, 0.1);
+  }
+  function setMuted(m, say = true) {
+    muted = m; sset('muted', m ? '1' : '0');
+    $('mute-btn').textContent = m ? '🔇' : '🔊';
+    $('mute-btn').setAttribute('aria-pressed', String(m));
+    if (m) setHum(0, 1); else if (say) audio();
+    if (say) announce(m ? t.soundOff : t.soundOn);
+  }
+
+  // ---------- layout & grid ----------
+  const view = { w: 0, h: 0, dpr: 1, ax: 0, ay: 0, aw: 0, ah: 0, cell: 10, ox: 0, oy: 0 };
+  let cols = 48, rows = 30, cells = new Uint8Array(cols * rows), distA, distB, queue;
+  function measure() {
+    view.dpr = Math.min(2, window.devicePixelRatio || 1);
+    view.w = innerWidth; view.h = innerHeight;
+    const cs = getComputedStyle($('safe'));
+    const sl = parseFloat(cs.paddingLeft) || 0, sr = parseFloat(cs.paddingRight) || 0, sb = parseFloat(cs.paddingBottom) || 0, st = parseFloat(cs.paddingTop) || 0;
+    const hud = $('hud');
+    const top = hud.hidden ? Math.max(8, st) + 46 : hud.getBoundingClientRect().bottom + 8;
+    view.ax = Math.max(8, sl); view.ay = top;
+    view.aw = Math.max(60, view.w - view.ax - Math.max(8, sr));
+    view.ah = Math.max(60, view.h - top - Math.max(8, sb));
+  }
+  function chooseGrid() {
+    const long = 56, asp = view.aw / view.ah;
+    if (asp >= 1) { cols = long; rows = clamp(Math.round(long / asp), 20, long); }
+    else { rows = long; cols = clamp(Math.round(long * asp), 20, long); }
+    const n = cols * rows;
+    cells = new Uint8Array(n); distA = new Int32Array(n); distB = new Int32Array(n); queue = new Int32Array(n);
+  }
+  function fit() {
+    view.cell = Math.min(view.aw / cols, view.ah / rows);
+    view.ox = view.ax + (view.aw - cols * view.cell) / 2;
+    view.oy = view.ay + (view.ah - rows * view.cell) / 2;
+  }
+  function resize() {
+    measure();
+    canvas.width = Math.round(view.w * view.dpr); canvas.height = Math.round(view.h * view.dpr);
+    bg.width = canvas.width; bg.height = canvas.height;
+    fit(); paintBg(); draw();
+  }
+  function paintBg() {
+    const { dpr, cell, ox, oy } = view, W = cols * cell, H = rows * cell;
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bctx.fillStyle = '#04050d'; bctx.fillRect(0, 0, view.w, view.h);
+    const g = bctx.createRadialGradient(ox + W / 2, oy + H / 2, 0, ox + W / 2, oy + H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, '#0a1233'); g.addColorStop(1, '#050816');
+    bctx.fillStyle = g; bctx.fillRect(ox, oy, W, H);
+    bctx.lineWidth = 1;
+    for (let pass = 0; pass < 2; pass++) {
+      bctx.strokeStyle = pass ? '#1d3478' : '#101c46';
+      bctx.beginPath();
+      for (let x = 1; x < cols; x++) { if ((x % 4 === 0) !== !!pass) continue; const px = Math.round(ox + x * cell) + 0.5; bctx.moveTo(px, oy); bctx.lineTo(px, oy + H); }
+      for (let y = 1; y < rows; y++) { if ((y % 4 === 0) !== !!pass) continue; const py = Math.round(oy + y * cell) + 0.5; bctx.moveTo(ox, py); bctx.lineTo(ox + W, py); }
+      bctx.stroke();
+    }
+    for (const [lw, a] of [[10, 0.12], [5, 0.3], [2, 1]]) {
+      bctx.strokeStyle = lw === 2 ? '#9ab8ff' : '#3a6bff'; bctx.globalAlpha = a; bctx.lineWidth = lw;
+      bctx.strokeRect(ox - 1, oy - 1, W + 2, H + 2);
+    }
+    bctx.globalAlpha = 1;
+  }
+
+  // ---------- game state ----------
+  let state = 'menu', g = null, parts = [], rings = [], shake = 0, toastT = 0, countShown = '';
+  function slots() {
+    const L = { x: 3, y: Math.round(rows * 0.4), dir: 1 }, R = { x: cols - 4, y: Math.round(rows * 0.6), dir: 3 };
+    const T = { x: Math.round(cols * 0.6), y: 3, dir: 2 }, B = { x: Math.round(cols * 0.4), y: rows - 4, dir: 0 };
+    return rows > cols ? [B, T, L, R] : [L, R, T, B];
+  }
+  function riderName(r) {
+    if (g.mode === 'duel') return r.human === 1 ? t.p1 : t.p2;
+    if (r.human === 1) return t.you;
+    return t.names[r.id];
+  }
+  function startMatch(mode) {
+    const demo = mode === 'demo';
+    g = { mode, level: prefs.level, rivals: prefs.rivals, round: 0, wave: 0, time: 0, wins: [0, 0, 0, 0], riders: [], phase: 'count', count: COUNT, endT: 0, ff: false, demo, speed: 10 };
+    newRound();
+  }
+  function waveRivals(w) { return Math.min(3, 1 + Math.floor((w - 1) / 2)); }
+  function waveLevel(w) { return w <= 2 ? 'easy' : w <= 4 ? 'normal' : 'hard'; }
+  function newRound() {
+    g.round++;
+    if (g.mode === 'survival') g.wave++;
+    measure(); chooseGrid(); fit(); paintBg();
+    let n, level = g.level;
+    if (g.mode === 'arena') { n = 1 + g.rivals; g.speed = 10.5; }
+    else if (g.mode === 'duel') { n = 2; g.speed = 10.5; }
+    else if (g.mode === 'survival') { n = 1 + waveRivals(g.wave); level = waveLevel(g.wave); g.speed = 9.5 + Math.min(5, (g.wave - 1) * 0.4); }
+    else { n = 4; level = 'hard'; g.speed = 11; }
+    const sl = slots();
+    g.riders = [];
+    for (let i = 0; i < n; i++) {
+      const s = sl[i];
+      const human = g.demo ? 0 : i === 0 ? 1 : (g.mode === 'duel' && i === 1 ? 2 : 0);
+      const r = { id: i, color: COLORS[i], human, level, x: s.x, y: s.y, dir: s.dir, spawnDir: s.dir, acc: 0, alive: true, queue: [], pts: [[s.x, s.y]], boostT: 0, cool: 0, fade: 1, deadT: 0, cleared: false, turned: false };
+      g.riders.push(r);
+      cells[s.y * cols + s.x] = i + 1;
+    }
+    for (const r of g.riders) r.name = riderName(r);
+    g.phase = 'count'; g.count = g.demo ? 0.4 : COUNT; g.ff = false; g.endT = 0; countShown = '';
+    parts = []; rings = [];
+    if (!g.demo) {
+      buildHud(); measure(); fit(); paintBg();
+      announce(g.mode === 'survival' ? t.waveN(g.wave) : t.roundN(g.round));
+    }
+  }
+
+  // ---------- AI ----------
+  function bfs(sx, sy, dist, limit) {
+    dist.fill(-1);
+    let h = 0, tl = 0, count = 1;
+    const s = sy * cols + sx; dist[s] = 0; queue[tl++] = s;
+    while (h < tl && count < limit) {
+      const i = queue[h++], x = i % cols, d = dist[i] + 1;
+      if (x > 0 && dist[i - 1] < 0 && !cells[i - 1]) { dist[i - 1] = d; queue[tl++] = i - 1; count++; }
+      if (x < cols - 1 && dist[i + 1] < 0 && !cells[i + 1]) { dist[i + 1] = d; queue[tl++] = i + 1; count++; }
+      if (i >= cols && dist[i - cols] < 0 && !cells[i - cols]) { dist[i - cols] = d; queue[tl++] = i - cols; count++; }
+      if (i + cols < cells.length && dist[i + cols] < 0 && !cells[i + cols]) { dist[i + cols] = d; queue[tl++] = i + cols; count++; }
+    }
+    return count;
+  }
+  const free = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !cells[y * cols + x];
+  function clearAhead(r, n) { const [dx, dy] = DIRS[r.dir]; for (let k = 1; k <= n; k++) if (!free(r.x + dx * k, r.y + dy * k)) return false; return true; }
+  function aiDecide(r) {
+    const L = AI[r.level];
+    const cands = [r.dir, (r.dir + 3) % 4, (r.dir + 1) % 4];
+    if (L.blunder && Math.random() < L.blunder) { applyTurn(r, cands[Math.floor(Math.random() * 3)]); return; }
+    let opp = null, od = Infinity;
+    for (const o of g.riders) {
+      if (o === r || !o.alive) continue;
+      const d = (Math.abs(o.x - r.x) + Math.abs(o.y - r.y)) * (o.human ? 0.6 : 1);
+      if (d < od) { od = d; opp = o; }
+    }
+    const useTerr = L.terr && opp;
+    if (useTerr) bfs(opp.x, opp.y, distB, 1e9);
+    let bestD = r.dir, bestS = -Infinity;
+    for (const d of cands) {
+      const nx = r.x + DIRS[d][0], ny = r.y + DIRS[d][1];
+      let s;
+      if (!free(nx, ny)) s = -1e9;
+      else {
+        const space = bfs(nx, ny, distA, L.look);
+        s = Math.min(space, L.look) * 10;
+        if (useTerr) {
+          let mine = 0, theirs = 0;
+          for (let i = 0; i < distA.length; i++) {
+            const a = distA[i], b = distB[i];
+            if (a >= 0 && (b < 0 || a < b)) mine++; else if (b >= 0 && (a < 0 || b < a)) theirs++;
+          }
+          s += (mine - theirs) * L.terr;
+        } else if (L.chase && opp) {
+          const k = 5, tx = clamp(opp.x + DIRS[opp.dir][0] * k, 0, cols - 1), ty = clamp(opp.y + DIRS[opp.dir][1] * k, 0, rows - 1);
+          s -= (Math.abs(tx - nx) + Math.abs(ty - ny)) * L.chase;
+        }
+        if (L.headOn) for (const o of g.riders) {
+          if (o === r || !o.alive) continue;
+          if (Math.abs(o.x - nx) + Math.abs(o.y - ny) === 1) {
+            const back = (o.dir + 2) % 4, bx = o.x + DIRS[back][0], by = o.y + DIRS[back][1];
+            if (!(bx === nx && by === ny)) s -= L.headOn;
+          }
+        }
+        if (d === r.dir) s += L.straight;
+        s += Math.random() * L.noise;
+      }
+      if (s > bestS) { bestS = s; bestD = d; }
+    }
+    if (bestD !== r.dir) applyTurn(r, bestD);
+    if (L.boost && opp && r.cool <= 0 && od < 14 && clearAhead(r, 7) && Math.random() < L.boost) boost(r);
+  }
+
+  // ---------- simulation ----------
+  function applyTurn(r, d) {
+    if (d === r.dir) return;
+    r.dir = d;
+    const lp = r.pts[r.pts.length - 1];
+    if (lp[0] !== r.x || lp[1] !== r.y) r.pts.push([r.x, r.y]);
+    r.turned = true;
+    if (r.human) sfx.turn();
+  }
+  function humanRider(p) { return g && g.riders.find(r => r.human === p); }
+  function steer(p, d) {
+    if (state !== 'play' || !g || g.phase === 'end') return;
+    const r = humanRider(p); if (!r || !r.alive) return;
+    if (g.phase === 'count') { if (d !== (r.spawnDir + 2) % 4) r.dir = d; return; }
+    const lastDir = r.queue.length ? r.queue[r.queue.length - 1] : r.dir;
+    if (d === lastDir || d === (lastDir + 2) % 4) return;
+    if (!r.queue.length && !r.turned && r.acc < 0.22) { applyTurn(r, d); return; }
+    if (r.queue.length < 3) r.queue.push(d);
+  }
+  function boost(r) {
+    if (!r || !r.alive || r.cool > 0 || !g || g.phase !== 'run') return;
+    r.boostT = BOOST_T; r.cool = BOOST_CD;
+    if (r.human || !g.demo) sfx.boost();
+  }
+  function crash(r) {
+    r.alive = false; r.deadT = 0;
+    const [dx, dy] = DIRS[r.dir], cx = r.x + 0.5 + dx * 0.45, cy = r.y + 0.5 + dy * 0.45;
+    const n = reducedMotion ? 14 : 46;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = rand(2, 14);
+      parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp - dx * 3, vy: Math.sin(a) * sp - dy * 3, life: rand(0.4, 1.1), col: Math.random() < 0.3 ? '#ffffff' : r.color });
+    }
+    rings.push({ x: cx, y: cy, t: 0, col: r.color });
+    if (!g.demo) {
+      sfx.crash();
+      if (!reducedMotion) shake = Math.max(shake, r.human ? 0.45 : 0.25);
+      announce(r.human === 1 && g.mode !== 'duel' ? t.youCrashed : t.crashed(r.name));
+    }
+  }
+  function speedOf(r) { return g.speed * (r.boostT > 0 ? BOOST_MUL : 1); }
+  function step(dt) {
+    if (g.phase === 'count') {
+      g.count -= dt;
+      if (!g.demo) {
+        const c = g.count > 0 ? String(Math.ceil(g.count / (COUNT / 3))) : '';
+        if (c && c !== countShown) { countShown = c; showCount(c); sfx.beep(); }
+      }
+      if (g.count <= 0) {
+        g.phase = 'run';
+        if (!g.demo) { showCount(t.go); sfx.go(); announce(t.go); }
+      }
+      return;
+    }
+    if (g.phase === 'run') {
+      if (g.mode === 'survival' && g.riders[0].alive) g.time += dt;
+      const movers = [];
+      for (const r of g.riders) {
+        if (!r.alive) continue;
+        r.cool = Math.max(0, r.cool - dt); r.boostT = Math.max(0, r.boostT - dt);
+        r.acc += speedOf(r) * dt;
+        if (r.acc >= 1) { r.acc -= 1; r.nx = r.x + DIRS[r.dir][0]; r.ny = r.y + DIRS[r.dir][1]; r.dead = false; movers.push(r); }
+        if (r.boostT > 0 && !reducedMotion && Math.random() < 0.5) {
+          const [dx, dy] = DIRS[r.dir];
+          parts.push({ x: r.x + 0.5 + dx * r.acc, y: r.y + 0.5 + dy * r.acc, vx: -dx * rand(2, 5) + rand(-1.5, 1.5), vy: -dy * rand(2, 5) + rand(-1.5, 1.5), life: rand(0.2, 0.4), col: r.color });
+        }
+      }
+      if (movers.length) {
+        for (let i = 0; i < movers.length; i++) for (let j = i + 1; j < movers.length; j++) {
+          if (movers[i].nx === movers[j].nx && movers[i].ny === movers[j].ny) movers[i].dead = movers[j].dead = true;
+        }
+        for (const r of movers) if (!free(r.nx, r.ny)) r.dead = true;
+        for (const r of movers) {
+          if (r.dead) { r.acc = 0; crash(r); continue; }
+          r.x = r.nx; r.y = r.ny; cells[r.y * cols + r.x] = r.id + 1; r.turned = false;
+          if (r.human) {
+            while (r.queue.length) { const d = r.queue.shift(); if (d !== r.dir && d !== (r.dir + 2) % 4) { applyTurn(r, d); break; } }
+          } else aiDecide(r);
+        }
+      }
+      checkEnd();
+    } else if (g.phase === 'end') {
+      g.endT -= dt;
+      if (g.endT <= 0) { afterEnd(); return; }
+    }
+    // Crashed trails fade out, then free their cells.
+    for (const r of g.riders) {
+      if (r.alive || r.cleared) continue;
+      r.deadT += dt;
+      r.fade = clamp(1 - (r.deadT - 0.5) / 0.8, 0, 1);
+      if (r.fade <= 0) { r.cleared = true; const v = r.id + 1; for (let i = 0; i < cells.length; i++) if (cells[i] === v) cells[i] = 0; }
+    }
+  }
+  function stepFx(dt) {
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 2.5 * dt; p.vy *= 1 - 2.5 * dt; p.life -= dt; }
+    parts = parts.filter(p => p.life > 0);
+    for (const r of rings) r.t += dt;
+    rings = rings.filter(r => r.t < 0.6);
+    shake = Math.max(0, shake - dt);
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
+  }
+  function checkEnd() {
+    const alive = g.riders.filter(r => r.alive);
+    if (g.demo) { if (alive.length <= 1) { g.phase = 'end'; g.endT = 1.2; } return; }
+    if (g.mode === 'survival') {
+      if (!g.riders[0].alive) { g.phase = 'end'; g.endT = 1.4; g.result = 'over'; sfx.lose(); }
+      else if (alive.length === 1) { g.phase = 'end'; g.endT = 1.6; g.result = 'wave'; toast(t.waveClear(g.wave)); announce(t.waveClear(g.wave)); sfx.win(); }
+      return;
+    }
+    if (alive.length <= 1) {
+      const w = alive[0];
+      let msg;
+      if (w) { g.wins[w.id]++; msg = w.human === 1 && g.mode === 'arena' ? t.youRound : t.roundTo(w.name); (w.human ? sfx.win : sfx.lose)(); }
+      else msg = t.draw;
+      g.phase = 'end'; g.endT = 1.8; toast(msg); announce(msg); updateHud();
+    } else if (g.mode === 'arena' && !g.riders[0].alive && !g.ff) { g.ff = true; toast(t.watching); }
+  }
+  function afterEnd() {
+    if (g.demo) { newRound(); return; }
+    if (g.mode === 'survival') { if (g.result === 'over') gameOver(); else newRound(); return; }
+    if (g.wins.some(w => w >= WIN_ROUNDS)) gameOver(); else newRound();
+  }
+
+  // ---------- drawing ----------
+  function drawPath(r, alpha) {
+    const { cell, ox, oy } = view, X = x => ox + (x + 0.5) * cell, Y = y => oy + (y + 0.5) * cell;
+    const [dx, dy] = DIRS[r.dir], f = r.alive ? r.acc : 0.45;
+    ctx.beginPath();
+    ctx.moveTo(X(r.pts[0][0]), Y(r.pts[0][1]));
+    for (let i = 1; i < r.pts.length; i++) ctx.lineTo(X(r.pts[i][0]), Y(r.pts[i][1]));
+    ctx.lineTo(X(r.x), Y(r.y));
+    ctx.lineTo(X(r.x + dx * f), Y(r.y + dy * f));
+    for (const [w, a, col] of [[1.15, 0.12, r.color], [0.62, 0.3, r.color], [0.34, 1, r.color], [0.1, 0.75, '#ffffff']]) {
+      ctx.globalAlpha = a * alpha; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, cell * w); ctx.stroke();
+    }
+  }
+  function draw() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(bg, 0, 0);
+    if (!g) return;
+    const { dpr, cell, ox, oy } = view;
+    const sh = shake > 0 ? shake * cell * 0.9 : 0;
+    ctx.setTransform(dpr, 0, 0, dpr, sh ? rand(-sh, sh) * dpr : 0, sh ? rand(-sh, sh) * dpr : 0);
+    ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+    ctx.globalCompositeOperation = 'lighter';
+    for (const r of g.riders) if (r.alive || r.fade > 0) drawPath(r, r.alive ? 1 : r.fade);
+    const pulse = reducedMotion ? 1 : 0.85 + 0.15 * Math.sin(performance.now() / 90);
+    for (const r of g.riders) {
+      if (!r.alive) continue;
+      const [dx, dy] = DIRS[r.dir], hx = ox + (r.x + 0.5 + dx * r.acc) * cell, hy = oy + (r.y + 0.5 + dy * r.acc) * cell;
+      const rg = ctx.createRadialGradient(hx, hy, 0, hx, hy, cell * 2.2);
+      rg.addColorStop(0, r.color); rg.addColorStop(1, 'transparent');
+      ctx.globalAlpha = 0.45 * pulse * (r.boostT > 0 ? 1.5 : 1); ctx.fillStyle = rg;
+      ctx.fillRect(hx - cell * 2.2, hy - cell * 2.2, cell * 4.4, cell * 4.4);
+      ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(r.dir * Math.PI / 2);
+      const bw = cell * 0.7, bl = cell * 1.25;
+      ctx.fillStyle = r.color; roundRect(-bw / 2, -bl * 0.55, bw, bl, bw * 0.4); ctx.fill();
+      ctx.fillStyle = '#ffffff'; roundRect(-bw * 0.22, -bl * 0.5, bw * 0.44, bl * 0.55, bw * 0.2); ctx.fill();
+      ctx.restore();
+    }
+    for (const p of parts) {
+      ctx.globalAlpha = clamp(p.life * 1.6, 0, 1); ctx.fillStyle = p.col;
+      const s = Math.max(1.5, cell * 0.22);
+      ctx.fillRect(ox + p.x * cell - s / 2, oy + p.y * cell - s / 2, s, s);
+    }
+    for (const rg of rings) {
+      ctx.globalAlpha = 1 - rg.t / 0.6; ctx.strokeStyle = rg.col; ctx.lineWidth = Math.max(1, cell * 0.25);
+      ctx.beginPath(); ctx.arc(ox + rg.x * cell, oy + rg.y * cell, cell * (0.5 + rg.t * 9), 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (g.phase === 'count' && !g.demo) {
+      ctx.font = `900 ${Math.max(11, Math.round(cell * 0.95))}px ${getComputedStyle(document.body).fontFamily}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const r of g.riders) {
+        const hx = ox + (r.x + 0.5) * cell, hy = oy + (r.y + 0.5) * cell, [dx, dy] = DIRS[r.dir];
+        ctx.strokeStyle = r.color; ctx.lineWidth = Math.max(2, cell * 0.22);
+        const ax = hx + dx * cell * 2.4, ay = hy + dy * cell * 2.4;
+        ctx.beginPath(); ctx.moveTo(hx + dx * cell, hy + dy * cell); ctx.lineTo(ax, ay);
+        ctx.moveTo(ax - dx * cell * 0.7 - dy * cell * 0.6, ay - dy * cell * 0.7 - dx * cell * 0.6); ctx.lineTo(ax, ay); ctx.lineTo(ax - dx * cell * 0.7 + dy * cell * 0.6, ay - dy * cell * 0.7 + dx * cell * 0.6); ctx.stroke();
+        if (r.human) {
+          const label = g.mode === 'duel' ? (r.human === 1 ? 'P1' : 'P2') : t.you;
+          const ly = hy + (dy === -1 ? cell * 2 : -cell * 2), lx = hx + (dx ? 0 : 0);
+          ctx.fillStyle = '#ffffff'; ctx.shadowColor = r.color; ctx.shadowBlur = 10;
+          ctx.fillText(label, clamp(lx, ox + cell * 3, ox + cols * cell - cell * 3), ly);
+          ctx.shadowBlur = 0;
+        }
+      }
+      if (g.mode === 'duel' && coarse) {
+        const land = view.w >= view.h;
+        ctx.strokeStyle = '#ffffff40'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]); ctx.beginPath();
+        if (land) { ctx.moveTo(view.w / 2, view.ay); ctx.lineTo(view.w / 2, view.h); } else { ctx.moveTo(0, view.h / 2); ctx.lineTo(view.w, view.h / 2); }
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  // ---------- UI ----------
+  function toast(s) { $('toast').textContent = s; $('toast').classList.add('show'); toastT = 1.7; }
+  function showCount(s) {
+    const el = $('count'); el.textContent = s; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(showCount.tm); showCount.tm = setTimeout(() => el.classList.remove('show'), 800);
+  }
+  function buildHud() {
+    $('hud').hidden = false;
+    const surv = g.mode === 'survival';
+    $('h-label').textContent = surv ? t.wave : t.round;
+    $('h-time-card').hidden = !surv;
+    $('boost2').hidden = g.mode !== 'duel';
+    for (const [id, p] of [['boost1', 1], ['boost2', 2]]) {
+      const r = humanRider(p); if (!r) continue;
+      $(id).style.setProperty('--c', r.color);
+      $(id).setAttribute('aria-label', g.mode === 'duel' ? `${t.boost} — ${r.name}` : t.boost);
+    }
+    const el = $('pips'); el.textContent = '';
+    for (const r of g.riders) {
+      const d = document.createElement('div'); d.className = 'pip'; d.style.setProperty('--c', r.color);
+      d.appendChild(document.createElement('i'));
+      const b = document.createElement('span'); d.appendChild(b);
+      el.appendChild(d);
+    }
+    updateHud();
+  }
+  function updateHud() {
+    if (!g || g.demo) return;
+    const surv = g.mode === 'survival';
+    $('h-main').textContent = surv ? g.wave : g.round;
+    if (surv) $('h-time').textContent = fmt(g.time);
+    const pips = $('pips').children;
+    g.riders.forEach((r, i) => {
+      const p = pips[i]; if (!p) return;
+      p.lastChild.textContent = surv ? '' : g.wins[r.id];
+      p.classList.toggle('out', !r.alive);
+    });
+    for (const [id, pn] of [['boost1', 1], ['boost2', 2]]) {
+      const r = humanRider(pn); if (!r) continue;
+      const b = $(id);
+      b.style.setProperty('--p', (1 - r.cool / BOOST_CD).toFixed(3));
+      b.classList.toggle('ready', r.cool <= 0 && r.alive);
+      b.classList.toggle('on', r.boostT > 0);
+    }
+  }
+  function hideAll() { for (const id of ['menu', 'paused', 'over']) $(id).hidden = true; }
+  function choiceButton(label, info, checked, onPick) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'choice'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(checked));
+    const bb = document.createElement('b'); bb.textContent = label; b.appendChild(bb);
+    const sm = document.createElement('small'); sm.textContent = info; b.appendChild(sm);
+    b.addEventListener('click', onPick);
+    return b;
+  }
+  function buildMenu(focusSel) {
+    const m = $('modes'); m.textContent = '';
+    for (const k of ['arena', 'survival', 'duel']) m.appendChild(choiceButton(t.modes[k], t.modeInfo[k], prefs.mode === k, () => { prefs.mode = k; savePrefs(); buildMenu(`#modes .choice:nth-child(${['arena', 'survival', 'duel'].indexOf(k) + 1})`); }));
+    const rv = $('rivals'); rv.textContent = '';
+    for (const n of [1, 2, 3]) rv.appendChild(choiceButton(String(n), t.riders(n), prefs.rivals === n, () => { prefs.rivals = n; savePrefs(); buildMenu(`#rivals .choice:nth-child(${n})`); }));
+    const lv = $('levels'); lv.textContent = '';
+    for (const k of ['easy', 'normal', 'hard']) lv.appendChild(choiceButton(t.levels[k], t.levelInfo[k], prefs.level === k, () => { prefs.level = k; savePrefs(); buildMenu(`#levels .choice:nth-child(${['easy', 'normal', 'hard'].indexOf(k) + 1})`); }));
+    $('rivals-row').hidden = $('levels-row').hidden = prefs.mode !== 'arena';
+    $('help').textContent = prefs.mode === 'duel' ? (coarse ? t.helpDuelTouch : t.helpDuelKeys) : (coarse ? t.helpTouch : t.helpKeys);
+    $('menu-best').textContent = t.bestLine(best);
+    if (focusSel) { const f = document.querySelector(focusSel); if (f) f.focus(); }
+  }
+  function showMenu() {
+    state = 'menu'; hideAll(); $('hud').hidden = true; setHum(0, 1);
+    $('toast').classList.remove('show'); $('count').classList.remove('show');
+    resize();
+    if (!reducedMotion) startMatch('demo'); else g = null;
+    buildMenu(); $('menu').hidden = false; $('play').focus();
+  }
+  function startGame() {
+    audio(); hideAll(); state = 'play';
+    $('hud').hidden = false;
+    startMatch(prefs.mode);
+    last = performance.now(); acc = 0;
+    canvas.focus({ preventScroll: true });
+  }
+  function gameOver() {
+    state = 'over'; setHum(0, 1); updateHud();
+    const res = $('results'); res.textContent = '';
+    const cell = (label, value, col) => { const d = document.createElement('div'); if (col) d.style.setProperty('--c', col); const s = document.createElement('small'); s.textContent = label; const v = document.createElement('strong'); v.textContent = value; d.append(s, v); res.appendChild(d); };
+    let title, sub = '', art, isBest = false;
+    if (g.mode === 'survival') {
+      const cleared = g.wave - 1;
+      isBest = cleared > best;
+      if (isBest) { best = cleared; sset('best', String(best)); }
+      title = t.gameOver; art = '💥'; sub = t.survived(cleared, fmt(g.time));
+      res.style.setProperty('--n', 3);
+      cell(t.waves, cleared); cell(t.time, fmt(g.time)); cell(t.best, best);
+    } else {
+      const wi = g.wins.findIndex(w => w >= WIN_ROUNDS), w = g.riders[wi];
+      if (g.mode === 'arena') { title = wi === 0 ? t.youWin : t.youLose; art = wi === 0 ? '🏆' : '💥'; sub = wi === 0 ? '' : t.matchTo(w.name); }
+      else { title = t.matchTo(w.name); art = '🏆'; }
+      res.style.setProperty('--n', g.riders.length);
+      for (const r of g.riders) cell(r.name, g.wins[r.id], r.color);
+    }
+    $('over-title').textContent = title; $('end-art').textContent = art; $('end-sub').textContent = sub; $('end-sub').hidden = !sub;
+    $('new-best').hidden = !isBest;
+    $('over').hidden = false; $('again').focus();
+    announce(`${title}. ${sub}${isBest ? ' ' + t.newBest : ''}`);
+  }
+  function pause() { if (state !== 'play') return; state = 'paused'; setHum(0, 1); $('paused').hidden = false; $('resume').focus(); }
+  function resume() { if (state !== 'paused') return; state = 'play'; $('paused').hidden = true; last = performance.now(); canvas.focus({ preventScroll: true }); }
+
+  $('play').addEventListener('click', startGame);
+  $('again').addEventListener('click', startGame);
+  $('to-menu').addEventListener('click', showMenu);
+  $('quit').addEventListener('click', showMenu);
+  $('resume').addEventListener('click', resume);
+  $('pause-btn').addEventListener('click', pause);
+  $('mute-btn').addEventListener('click', () => setMuted(!muted));
+  $('boost1').addEventListener('click', () => { if (state === 'play') boost(humanRider(1)); });
+  $('boost2').addEventListener('click', () => { if (state === 'play') boost(humanRider(2)); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+  // ---------- input ----------
+  const KEYS1 = { KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3 }, KEYS2 = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyM' && !e.repeat) { setMuted(!muted); return; }
+    if ((e.code === 'KeyP' || e.code === 'Escape') && (state === 'play' || state === 'paused')) { state === 'play' ? pause() : resume(); e.preventDefault(); return; }
+    if (state !== 'play' || !g) return;
+    const duel = g.mode === 'duel';
+    if (e.code in KEYS1) { steer(1, KEYS1[e.code]); e.preventDefault(); }
+    else if (e.code in KEYS2) { steer(duel ? 2 : 1, KEYS2[e.code]); e.preventDefault(); }
+    else if (e.code === 'Space' || e.code === 'ShiftLeft') { boost(humanRider(1)); e.preventDefault(); }
+    else if (e.code === 'Enter' || e.code === 'ShiftRight' || e.code === 'NumpadEnter' || e.code === 'Numpad0') { boost(humanRider(duel ? 2 : 1)); e.preventDefault(); }
+  });
+  const touches = new Map();
+  function playerAt(x, y) {
+    if (!g || g.mode !== 'duel') return 1;
+    return view.w >= view.h ? (x < view.w / 2 ? 1 : 2) : (y > view.h / 2 ? 1 : 2);
+  }
+  canvas.addEventListener('pointerdown', e => {
+    if (state !== 'play') return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), p: playerAt(e.clientX, e.clientY), fired: false });
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', e => {
+    const s = touches.get(e.pointerId); if (!s) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y, th = clamp(Math.min(view.w, view.h) * 0.045, 16, 32);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < th) return;
+    steer(s.p, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
+    s.x = e.clientX; s.y = e.clientY; s.fired = true;
+  });
+  const pointerEnd = e => {
+    const s = touches.get(e.pointerId); if (!s) return;
+    touches.delete(e.pointerId);
+    if (e.type === 'pointerup' && !s.fired && performance.now() - s.t < 350 && Math.hypot(e.clientX - s.sx, e.clientY - s.sy) < 14 && state === 'play') boost(humanRider(s.p));
+  };
+  canvas.addEventListener('pointerup', pointerEnd); canvas.addEventListener('pointercancel', pointerEnd);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---------- loop ----------
+  let last = performance.now(), acc = 0;
+  const STEP = 1 / 120;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const running = g && (state === 'play' || (state === 'menu' && g.demo));
+    if (running) {
+      acc += dt * (g.ff ? 3 : 1);
+      let guard = 0;
+      while (acc >= STEP && guard++ < 60) { step(STEP); acc -= STEP; if (state !== 'play' && !(state === 'menu' && g.demo)) { acc = 0; break; } }
+      if (guard >= 60) acc = 0;
+    }
+    if (state !== 'paused') stepFx(dt);
+    if (state === 'play' && g && !g.demo) {
+      updateHud();
+      const live = g.riders.filter(r => r.human && r.alive);
+      const on = g.phase === 'run' && live.length > 0;
+      setHum(on ? 0.045 : 0, live.some(r => r.boostT > 0) ? 1.6 : 1);
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  setMuted(muted, false);
+  addEventListener('resize', () => { resize(); if (state === 'play' && g) { measure(); fit(); paintBg(); } });
+  showMenu();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

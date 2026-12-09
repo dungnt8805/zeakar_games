@@ -1,8 +1,8 @@
 import React from 'react';
-import { UI_TRANSLATIONS, type Locale } from '../i18n/ui';
+import { chromeText, type ChromeLocale } from '../i18n/ui';
 
 interface StoreButtonsProps {
-	lang?: Locale;
+	lang?: ChromeLocale;
 	googlePlayUrl?: string;
 	appStoreUrl?: string;
 	className?: string;
@@ -63,7 +63,7 @@ export const StoreButtons: React.FC<StoreButtonsProps> = ({
 				</svg>
 				<div className="flex flex-col text-left leading-none">
 					<span className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 group-hover:text-slate-300">
-						{UI_TRANSLATIONS[lang].page.getOn}
+						{chromeText(lang).page.getOn}
 					</span>
 					<span className="font-semibold text-white tracking-wide mt-0.5">Google Play</span>
 				</div>

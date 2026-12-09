@@ -1,0 +1,144 @@
+---
+/**
+ * Live working-codes table for the Petit Planet codes page. The build renders the imported codes; the worker
+ * replaces #pp-codes-table with the current rows from D1, and the browser refreshes them from /api/pp/codes.
+ */
+import UI from '../../i18n/petit-planet-ui.json';
+import SEED from '../../data/petit-planet/codes-seed.json';
+import type { Locale } from '../../i18n/ui';
+import { resolveReward } from '../../lib/petit-planet-market';
+import { type CodeView, renderCodesTable } from '../../lib/petit-planet-codes';
+
+interface Props { lang: Locale; }
+const { lang } = Astro.props;
+const t = UI[lang].codes;
+const now = Date.now();
+const codes: CodeView[] = SEED.filter(c => c.endsAt == null || c.endsAt > now).map(c => ({
+	code: c.code,
+	rewards: c.rewards.map(r => resolveReward(r.item, r.qty, lang)),
+	endsAt: c.endsAt,
+	endsLabel: c.endsLabel,
+	addedAt: c.addedAt,
+	works: 0,
+	broken: 0,
+}));
+---
+
+<div id="pp-codes-live" class="ppc" data-lang={lang} data-t={JSON.stringify(t)}>
+	<div id="pp-codes-table" set:html={renderCodesTable(codes, lang, t, now)} />
+	<form class="ppc-submit" novalidate>
+		<p class="ppc-k">{t.submitTitle}<small>{t.submitText}</small></p>
+		<div class="ppc-row">
+			<input class="ppc-inp ppc-code" name="code" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder={t.submitPlaceholder} aria-label={t.submitPlaceholder} />
+			<button type="submit" class="cp2">{t.submitBtn}</button>
+		</div>
+		<input class="ppc-inp" name="note" maxlength="200" placeholder={t.submitNote} aria-label={t.submitNote} />
+		<p class="ppc-msg" role="status" hidden></p>
+	</form>
+</div>
+
+<script>
+	import { renderCodesTable, type CodeStrings, type CodeView } from '../../lib/petit-planet-codes';
+	import type { Locale } from '../../i18n/ui';
+
+	const VOTES = 'pp.codeVotes';
+	const root = document.getElementById('pp-codes-live');
+	if (root) {
+		const lang = root.dataset.lang as Locale;
+		const t = JSON.parse(root.dataset.t ?? '{}') as CodeStrings;
+		const table = root.querySelector<HTMLElement>('#pp-codes-table')!;
+		const readVotes = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(VOTES) ?? '{}'); } catch { return {}; } };
+		const saveVotes = (votes: Record<string, string>) => { try { localStorage.setItem(VOTES, JSON.stringify(votes)); } catch { /* storage blocked */ } };
+		const markVotes = () => {
+			const votes = readVotes();
+			table.querySelectorAll<HTMLButtonElement>('button[data-vote]').forEach(b => {
+				const code = b.closest('tr')?.dataset.code ?? '';
+				b.setAttribute('aria-pressed', String(votes[code] === b.dataset.vote));
+			});
+		};
+		const post = async (path: string, body: unknown) => {
+			const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) throw new Error(data.error ?? 'server');
+			return data;
+		};
+
+		markVotes();
+		fetch(`/api/pp/codes?lang=${lang}`).then(r => (r.ok ? r.json() : null)).then((data: { codes: CodeView[] } | null) => {
+			if (!data) return;
+			table.innerHTML = renderCodesTable(data.codes, lang, t);
+			markVotes();
+		}).catch(() => { /* keep the rows already on the page */ });
+
+		table.addEventListener('click', async event => {
+			const button = (event.target as Element).closest<HTMLButtonElement>('button');
+			const row = button?.closest<HTMLElement>('tr');
+			if (!button || !row) return;
+			const code = row.dataset.code ?? '';
+			if (button.dataset.copy) {
+				try { await navigator.clipboard.writeText(code); } catch { return; }
+				button.textContent = t.copied;
+				setTimeout(() => { button.textContent = t.colCopy; }, 1500);
+				return;
+			}
+			const vote = button.dataset.vote;
+			if (!vote || button.getAttribute('aria-pressed') === 'true') return;
+			try {
+				const counts = await post('/api/pp/codes/vote', { code, vote });
+				row.querySelectorAll<HTMLElement>('button[data-vote]').forEach(b => {
+					b.querySelector('b')!.textContent = String(counts[b.dataset.vote as 'works' | 'broken'] || '');
+				});
+				saveVotes({ ...readVotes(), [code]: vote });
+				markVotes();
+				button.title = t.voteThanks;
+			} catch { /* rate limited or offline: nothing to show */ }
+		});
+
+		const form = root.querySelector<HTMLFormElement>('.ppc-submit')!;
+		const msg = form.querySelector<HTMLElement>('.ppc-msg')!;
+		const say = (text: string, ok: boolean) => { msg.textContent = text; msg.hidden = false; msg.classList.toggle('bad', !ok); };
+		form.addEventListener('submit', async event => {
+			event.preventDefault();
+			const code = String(new FormData(form).get('code') ?? '').replace(/\s+/g, '').toUpperCase();
+			const note = String(new FormData(form).get('note') ?? '').trim();
+			if (!/^[A-Z0-9]{6,20}$/.test(code)) { say(t.error, false); return; }
+			const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+			button.disabled = true;
+			try {
+				const res = await post('/api/pp/codes/submit', { code, note });
+				say(res.status === 'known' ? t.submitKnown : t.submitOk, true);
+				if (res.status !== 'known') form.reset();
+			} catch {
+				say(t.error, false);
+			} finally {
+				button.disabled = false;
+			}
+		});
+	}
+</script>
+
+<style is:global>
+	.ppw .ppc { display: flex; flex-direction: column; gap: 16px; }
+	.ppw .ppc .c-end { white-space: normal; }
+	.ppw .ppc-vote { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 12px; vertical-align: middle; }
+	.ppw .ppc-vote button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: #f6f1dd; color: #4b4230; font-family: var(--fh); font-size: 12.5px; cursor: pointer; }
+	.ppw .ppc-vote button:hover { background: #fff8d6; }
+	.ppw .ppc-vote button[aria-pressed="true"] { background: #34312a; color: #f9f4dc; }
+	.ppw .ppc-vote button b { font-weight: 400; }
+	.ppw .ppc-submit { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: #fff; }
+	.ppw .ppc-k { display: flex; flex-direction: column; gap: 2px; margin: 0; font-family: var(--fh); font-size: 17px; color: #34312a; }
+	.ppw .ppc-k small { font-family: inherit; font-size: 13px; color: #7b7462; }
+	.ppw .ppc-row { display: flex; gap: 10px; }
+	.ppw .ppc-inp { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 12px; outline: 0; background: #f3f0df; color: #34312a; font: inherit; font-size: 15px; }
+	.ppw .ppc-inp:focus { box-shadow: inset 0 0 0 2px #f0c865; }
+	.ppw .ppc-code { font-family: var(--fh); letter-spacing: .04em; text-transform: uppercase; }
+	.ppw .ppc-code::placeholder { text-transform: none; letter-spacing: 0; }
+	.ppw .ppc-submit .cp2 { height: 44px; }
+	.ppw .ppc-submit .cp2:disabled { opacity: .6; cursor: default; }
+	.ppw .ppc-msg { margin: 0; font-size: 14px; color: #5c7a1f; }
+	.ppw .ppc-msg.bad { color: #a5452f; }
+	@media (max-width: 640px) {
+		.ppw .ppc-vote { margin: 6px 0 0; display: flex; }
+		.ppw .ppc-row { flex-direction: column; }
+	}
+</style>

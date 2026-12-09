@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bridge Hero</title>
+<style>
+:root {
+  --bg: #1a1830;
+  --ink: #1f1d33;
+  --muted: #6c6884;
+  --red: #ff4d5e;
+  --red-dark: #c22f3f;
+  --teal: #3ad1b5;
+  --teal-dark: #1f9481;
+  --gold: #ffcb47;
+  --paper: #fbf8f2;
+  --chip: #fbf8f2e0;
+  --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { font-family: var(--font); color: var(--ink); background: var(--bg); overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.app { position: relative; height: 100%; overflow: hidden; }
+canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+canvas:focus-visible { outline: none; }
+.hud { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: flex-start; gap: 6px; padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left)); pointer-events: none; }
+.app.menu .hud { visibility: hidden; }
+.chip { min-width: 56px; padding: 4px 10px; border-radius: 12px; background: var(--chip); box-shadow: 0 2px 0 #00000050; text-align: center; }
+.chip small { display: block; font-size: 10px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.chip strong { display: block; font-size: 17px; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grow { flex: 1; }
+.iconbtn { pointer-events: auto; width: 40px; height: 40px; border-radius: 12px; background: var(--chip); box-shadow: 0 2px 0 #00000050; font-size: 16px; font-weight: 900; display: grid; place-items: center; }
+.toast { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 900; font-size: 15px; white-space: nowrap; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.toast.show { opacity: 1; }
+.overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); background: #0c0b1a70; }
+.overlay[hidden] { display: none; }
+.panel { width: min(100%, 390px); max-height: 100%; overflow-y: auto; padding: 18px 16px; border-radius: 22px; background: var(--paper); box-shadow: 0 7px 0 #c9bfae, 0 20px 50px #0008; text-align: center; animation: rise .3s ease-out; }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } }
+.title { font-size: clamp(36px, 12vw, 56px); font-weight: 900; letter-spacing: -.02em; line-height: 1; color: var(--red); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); }
+.title span { color: var(--gold); }
+.tagline { margin-top: 10px; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--muted); }
+.stats { display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.stat { padding: 5px 12px; border-radius: 12px; background: #efe9dd; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stat small { display: block; font-size: 10px; text-transform: uppercase; color: var(--muted); letter-spacing: .03em; }
+.btn { flex: 1; padding: 12px; border-radius: 14px; background: #efe9dd; box-shadow: 0 3px 0 #cfc5b3; font-size: 16px; font-weight: 900; }
+.btn.primary { background: var(--red); color: #fff; box-shadow: 0 4px 0 var(--red-dark); }
+.btn.teal { background: var(--teal); color: var(--ink); box-shadow: 0 4px 0 var(--teal-dark); }
+.btn:active { transform: translateY(2px); }
+.btn:disabled { opacity: .5; cursor: default; }
+.big { display: block; width: 100%; margin-top: 14px; font-size: 22px; padding: 14px; }
+.row { display: flex; gap: 8px; margin-top: 10px; }
+.help { margin-top: 12px; font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.4; }
+.panel h2 { font-size: 26px; font-weight: 900; }
+.list { display: grid; gap: 8px; margin-top: 12px; text-align: left; }
+.item { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; background: #efe9dd; }
+.item b { display: block; font-size: 15px; font-weight: 900; }
+.item span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.item .btn { flex: none; padding: 8px 12px; font-size: 14px; min-width: 76px; }
+.item canvas { position: static; width: 36px; height: 36px; pointer-events: none; }
+.sub { margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--muted); line-height: 1.35; }
+.scores { display: flex; justify-content: center; gap: 22px; margin-top: 12px; }
+.scores small { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+.scores strong { display: block; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 99px; background: var(--gold); color: var(--ink); font-size: 14px; font-weight: 800; }
+.badge[hidden] { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-height: 520px) {
+  .panel { padding: 10px 14px; }
+  .title { font-size: 34px; }
+  .tagline { display: none; }
+  .stats { margin-top: 6px; }
+  .big { margin-top: 8px; padding: 10px; font-size: 19px; }
+  .row { margin-top: 6px; }
+  .btn { padding: 9px; }
+  .help { margin-top: 6px; }
+  .panel h2 { font-size: 20px; }
+  .scores { margin-top: 4px; }
+  .scores strong { font-size: 20px; }
+  .list { margin-top: 8px; gap: 6px; }
+  .item { padding: 5px 10px; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 3/2) {
+  .panel.wide { width: min(100%, 680px); }
+  .panel.wide .list { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .chip strong { font-size: 22px; }
+  .chip { min-width: 72px; padding: 6px 14px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="app menu" id="app">
+  <canvas id="canvas" tabindex="0" role="img" data-i18n-label="canvas"></canvas>
+  <div class="hud">
+    <div class="chip"><small data-i18n="cherries"></small><strong id="hCherries">0</strong></div>
+    <div class="grow"></div>
+    <button type="button" class="iconbtn" id="mute" data-i18n-label="mute">🔊</button>
+    <button type="button" class="iconbtn" id="pause" data-i18n-label="pause">II</button>
+  </div>
+  <div class="toast" id="toast" aria-hidden="true"></div>
+
+  <div class="overlay" id="menu">
+    <div class="panel" role="dialog" aria-labelledby="menu-title">
+      <h1 class="title" id="menu-title">Bridge <span>Hero</span></h1>
+      <p class="tagline" data-i18n="tagline"></p>
+      <div class="stats">
+        <div class="stat"><small data-i18n="best"></small><span id="mBest">0</span></div>
+        <div class="stat"><small data-i18n="bank"></small>🍒 <span id="mBank">0</span></div>
+      </div>
+      <button type="button" class="btn primary big" id="play" data-i18n="play"></button>
+      <div class="row">
+        <button type="button" class="btn teal" id="openShop" data-i18n="skins"></button>
+        <button type="button" class="btn" id="mute2"></button>
+      </div>
+      <p class="help" id="help"></p>
+    </div>
+  </div>
+
+  <div class="overlay" id="shop" hidden>
+    <div class="panel wide" role="dialog" aria-labelledby="shop-title">
+      <h2 id="shop-title" data-i18n="skins"></h2>
+      <p class="sub">🍒 <span id="sBank">0</span></p>
+      <div class="list" id="slist"></div>
+      <div class="row"><button type="button" class="btn primary" id="sback" data-i18n="back"></button></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="paused" hidden>
+    <div class="panel" role="dialog" aria-labelledby="paused-title">
+      <h2 id="paused-title" data-i18n="paused"></h2>
+      <div class="row"><button type="button" class="btn" id="quit" data-i18n="menu"></button><button type="button" class="btn primary" id="resume" data-i18n="resume"></button></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="over" hidden>
+    <div class="panel" role="dialog" aria-labelledby="over-title">
+      <h2 id="over-title" data-i18n="gameOver"></h2>
+      <p class="sub" id="oWhy"></p>
+      <div class="scores">
+        <div><small data-i18n="score"></small><strong id="oScore">0</strong></div>
+        <div><small data-i18n="cherries"></small><strong id="oCherries">0</strong></div>
+        <div><small data-i18n="best"></small><strong id="oBest">0</strong></div>
+      </div>
+      <p class="sub" id="oPerfect"></p>
+      <p class="badge" id="newbest" data-i18n="newBest" hidden></p>
+      <div class="row"><button type="button" class="btn" id="omenu" data-i18n="menu"></button><button type="button" class="btn teal" id="oshop" data-i18n="skins"></button></div>
+      <div class="row"><button type="button" class="btn primary" id="oretry" data-i18n="retry"></button></div>
+    </div>
+  </div>
+  <p class="sr-only" id="announcer" aria-live="polite"></p>
+</main>
+
+<script>
+(() => {
+  const I18N = {
+    en: { tagline: 'Hold to grow a stick, let go to drop it as a bridge. Too short or too long and down you go!', play: 'Play', skins: 'Heroes', best: 'Best', bank: 'Cherries', score: 'Score', cherries: 'Cherries', pause: 'Pause', paused: 'Paused', resume: 'Resume', menu: 'Menu', retry: 'Play again', back: 'Back', gameOver: 'Down you go!', newBest: 'New best!', buy: 'Buy', select: 'Use', selected: 'In use', mute: 'Sound on or off', soundOn: 'Sound: on', soundOff: 'Sound: off', perfect: 'Perfect! +1', combo: n => `Perfect ×${n}`, perfects: n => `Perfect bridges: ${n}`, why_short: 'The stick was too short', why_long: 'The stick was too long', why_flip: 'Bumped into the pillar upside-down', ran: (s, c) => `You scored ${s} and picked ${c} cherries.`, bought: n => `${n} unlocked`, equipped: n => `${n} selected`, sk0: 'Ninja', sk1: 'Panda', sk2: 'Frog', sk3: 'Robot', sk4: 'Golden', helpKeys: 'Hold Space or the mouse to grow the stick · release to drop it · tap while walking to flip under the bridge · P pause · M mute', helpTouch: 'Hold to grow the stick, release to drop it · tap while walking to flip under the bridge for cherries', canvas: 'Bridge Hero — hold to grow a stick, release to drop it as a bridge to the next pillar', go: 'Hold to build your first bridge!', day: 'Morning', dusk: 'Dusk', night: 'Night' },
+    vi: { tagline: 'Giữ để kéo dài cây gậy, thả ra để hạ xuống làm cầu. Quá ngắn hay quá dài là rơi ngay!', play: 'Chơi', skins: 'Nhân vật', best: 'Kỷ lục', bank: 'Anh đào', score: 'Điểm', cherries: 'Anh đào', pause: 'Tạm dừng', paused: 'Tạm dừng', resume: 'Tiếp tục', menu: 'Menu', retry: 'Chơi lại', back: 'Quay lại', gameOver: 'Rơi mất rồi!', newBest: 'Kỷ lục mới!', buy: 'Mua', select: 'Chọn', selected: 'Đang dùng', mute: 'Bật hoặc tắt âm thanh', soundOn: 'Âm thanh: bật', soundOff: 'Âm thanh: tắt', perfect: 'Hoàn hảo! +1', combo: n => `Hoàn hảo ×${n}`, perfects: n => `Cầu hoàn hảo: ${n}`, why_short: 'Gậy quá ngắn', why_long: 'Gậy quá dài', why_flip: 'Đâm vào cột khi đang lộn ngược', ran: (s, c) => `Bạn được ${s} điểm và hái ${c} quả anh đào.`, bought: n => `Đã mở khóa ${n}`, equipped: n => `Đã chọn ${n}`, sk0: 'Ninja', sk1: 'Gấu trúc', sk2: 'Ếch', sk3: 'Rô-bốt', sk4: 'Hoàng kim', helpKeys: 'Giữ Space hoặc chuột để kéo dài gậy · thả để hạ · chạm khi đang đi để lộn xuống dưới cầu · P tạm dừng · M tắt tiếng', helpTouch: 'Giữ để kéo dài gậy, thả để hạ · chạm khi đang đi để lộn xuống dưới cầu hái anh đào', canvas: 'Bridge Hero — giữ để kéo dài gậy, thả để hạ làm cầu sang cột tiếp theo', go: 'Giữ để bắc cây cầu đầu tiên!', day: 'Buổi sáng', dusk: 'Hoàng hôn', night: 'Màn đêm' },
+    zh: { tagline: '按住让木棍变长，松开放下当作桥。太短或太长都会掉下去！', play: '开始', skins: '角色', best: '最高分', bank: '樱桃', score: '得分', cherries: '樱桃', pause: '暂停', paused: '已暂停', resume: '继续', menu: '菜单', retry: '再来一次', back: '返回', gameOver: '掉下去了！', newBest: '新纪录！', buy: '购买', select: '使用', selected: '使用中', mute: '开关声音', soundOn: '声音：开', soundOff: '声音：关', perfect: '完美！+1', combo: n => `完美 ×${n}`, perfects: n => `完美搭桥：${n} 次`, why_short: '木棍太短了', why_long: '木棍太长了', why_flip: '倒挂时撞上了柱子', ran: (s, c) => `你得了 ${s} 分，摘到 ${c} 颗樱桃。`, bought: n => `已解锁${n}`, equipped: n => `已使用${n}`, sk0: '忍者', sk1: '熊猫', sk2: '青蛙', sk3: '机器人', sk4: '黄金', helpKeys: '按住空格或鼠标让木棍变长 · 松开放下 · 行走时点按可倒挂到桥下 · P 暂停 · M 静音', helpTouch: '按住让木棍变长，松开放下 · 行走时点按可倒挂到桥下摘樱桃', canvas: 'Bridge Hero——按住让木棍变长，松开放下作为通往下一根柱子的桥', go: '按住搭起第一座桥！', day: '清晨', dusk: '黄昏', night: '夜晚' },
+    fr: { tagline: 'Maintenez pour allonger le bâton, relâchez pour en faire un pont. Trop court ou trop long, et c’est la chute !', play: 'Jouer', skins: 'Héros', best: 'Record', bank: 'Cerises', score: 'Score', cherries: 'Cerises', pause: 'Pause', paused: 'Pause', resume: 'Reprendre', menu: 'Menu', retry: 'Rejouer', back: 'Retour', gameOver: 'Quelle chute !', newBest: 'Nouveau record !', buy: 'Acheter', select: 'Choisir', selected: 'Choisi', mute: 'Activer ou couper le son', soundOn: 'Son : activé', soundOff: 'Son : coupé', perfect: 'Parfait ! +1', combo: n => `Parfait ×${n}`, perfects: n => `Ponts parfaits : ${n}`, why_short: 'Le bâton était trop court', why_long: 'Le bâton était trop long', why_flip: 'Vous avez heurté le pilier la tête en bas', ran: (s, c) => `Vous avez marqué ${s} points et cueilli ${c} cerises.`, bought: n => `${n} débloqué`, equipped: n => `${n} choisi`, sk0: 'Ninja', sk1: 'Panda', sk2: 'Grenouille', sk3: 'Robot', sk4: 'Doré', helpKeys: 'Maintenez Espace ou la souris pour allonger le bâton · relâchez pour le poser · touchez en marchant pour passer sous le pont · P pause · M son', helpTouch: 'Maintenez pour allonger le bâton, relâchez pour le poser · touchez en marchant pour passer sous le pont et cueillir des cerises', canvas: 'Bridge Hero — maintenez pour allonger le bâton, relâchez pour en faire un pont vers le pilier suivant', go: 'Maintenez pour bâtir votre premier pont !', day: 'Matin', dusk: 'Crépuscule', night: 'Nuit' },
+    th: { tagline: 'กดค้างเพื่อยืดไม้ ปล่อยเพื่อวางเป็นสะพาน สั้นไปหรือยาวไปก็ตกเลย!', play: 'เล่น', skins: 'ตัวละคร', best: 'สูงสุด', bank: 'เชอร์รี', score: 'คะแนน', cherries: 'เชอร์รี', pause: 'หยุดชั่วคราว', paused: 'หยุดชั่วคราว', resume: 'เล่นต่อ', menu: 'เมนู', retry: 'เล่นอีกครั้ง', back: 'กลับ', gameOver: 'ตกลงไปแล้ว!', newBest: 'สถิติใหม่!', buy: 'ซื้อ', select: 'เลือก', selected: 'ใช้อยู่', mute: 'เปิดหรือปิดเสียง', soundOn: 'เสียง: เปิด', soundOff: 'เสียง: ปิด', perfect: 'เป๊ะ! +1', combo: n => `เป๊ะ ×${n}`, perfects: n => `สะพานเป๊ะ ${n} ครั้ง`, why_short: 'ไม้สั้นเกินไป', why_long: 'ไม้ยาวเกินไป', why_flip: 'ห้อยหัวอยู่แล้วชนเสา', ran: (s, c) => `คุณได้ ${s} คะแนน และเก็บเชอร์รี ${c} ลูก`, bought: n => `ปลดล็อก ${n} แล้ว`, equipped: n => `เลือก ${n} แล้ว`, sk0: 'นินจา', sk1: 'แพนด้า', sk2: 'กบ', sk3: 'หุ่นยนต์', sk4: 'ทองคำ', helpKeys: 'กด Space หรือเมาส์ค้างเพื่อยืดไม้ · ปล่อยเพื่อวาง · แตะระหว่างเดินเพื่อห้อยใต้สะพาน · P หยุด · M ปิดเสียง', helpTouch: 'กดค้างเพื่อยืดไม้ ปล่อยเพื่อวาง · แตะระหว่างเดินเพื่อห้อยใต้สะพานเก็บเชอร์รี', canvas: 'Bridge Hero — กดค้างเพื่อยืดไม้ ปล่อยเพื่อวางเป็นสะพานไปยังเสาถัดไป', go: 'กดค้างเพื่อสร้างสะพานแรก!', day: 'ยามเช้า', dusk: 'ยามเย็น', night: 'ยามค่ำ' },
+    ja: { tagline: '長押しで棒をのばし、離して橋をかけよう。短すぎても長すぎても落っこちる！', play: 'スタート', skins: 'キャラ', best: 'ベスト', bank: 'さくらんぼ', score: 'スコア', cherries: 'さくらんぼ', pause: '一時停止', paused: '一時停止中', resume: '再開', menu: 'メニュー', retry: 'もう一度', back: '戻る', gameOver: '落っこちた！', newBest: '自己ベスト更新！', buy: '購入', select: '使う', selected: '使用中', mute: 'サウンドのオン・オフ', soundOn: 'サウンド：オン', soundOff: 'サウンド：オフ', perfect: 'パーフェクト！+1', combo: n => `パーフェクト ×${n}`, perfects: n => `パーフェクト：${n}回`, why_short: '棒が短すぎた', why_long: '棒が長すぎた', why_flip: '逆さまのまま柱にぶつかった', ran: (s, c) => `スコア ${s}、さくらんぼを ${c} 個ゲット。`, bought: n => `${n}を解放`, equipped: n => `${n}を使用中`, sk0: '忍者', sk1: 'パンダ', sk2: 'カエル', sk3: 'ロボット', sk4: 'ゴールド', helpKeys: 'Space かマウスを長押しで棒をのばす · 離して倒す · 歩行中にタップで橋の下へ反転 · P 一時停止 · M 消音', helpTouch: '長押しで棒をのばし、離して倒す · 歩行中にタップで橋の下に反転してさくらんぼを集めよう', canvas: 'Bridge Hero — 長押しで棒をのばし、離して次の柱へ橋をかけよう', go: '長押しで最初の橋をかけよう！', day: '朝', dusk: '夕暮れ', night: '夜' },
+    ko: { tagline: '누르고 있으면 막대가 자라고, 떼면 다리가 돼요. 너무 짧거나 길면 떨어져요!', play: '시작', skins: '캐릭터', best: '최고', bank: '체리', score: '점수', cherries: '체리', pause: '일시 정지', paused: '일시 정지', resume: '계속하기', menu: '메뉴', retry: '다시 하기', back: '뒤로', gameOver: '떨어졌어요!', newBest: '최고 기록!', buy: '구매', select: '선택', selected: '사용 중', mute: '소리 켜기/끄기', soundOn: '소리: 켜짐', soundOff: '소리: 꺼짐', perfect: '퍼펙트! +1', combo: n => `퍼펙트 ×${n}`, perfects: n => `퍼펙트 다리 ${n}회`, why_short: '막대가 너무 짧았어요', why_long: '막대가 너무 길었어요', why_flip: '거꾸로 매달린 채 기둥에 부딪혔어요', ran: (s, c) => `${s}점을 얻고 체리 ${c}개를 모았어요.`, bought: n => `${n} 잠금 해제`, equipped: n => `${n} 선택`, sk0: '닌자', sk1: '판다', sk2: '개구리', sk3: '로봇', sk4: '골드', helpKeys: 'Space나 마우스를 누르고 있으면 막대가 자라요 · 떼면 내려놓기 · 걷는 중 탭하면 다리 아래로 뒤집기 · P 일시 정지 · M 음소거', helpTouch: '누르고 있으면 막대가 자라고 떼면 내려놓아요 · 걷는 중 탭하면 다리 아래로 뒤집어 체리를 모아요', canvas: 'Bridge Hero — 누르고 있으면 막대가 자라고, 떼면 다음 기둥으로 가는 다리가 돼요', go: '눌러서 첫 다리를 놓아 보세요!', day: '아침', dusk: '해 질 녘', night: '밤' },
+  };
+  const requested = new URLSearchParams(location.search).get('lang');
+  const lang = I18N[requested] ? requested : 'en';
+  const t = I18N[lang];
+  document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t[el.dataset.i18n];
+  for (const el of document.querySelectorAll('[data-i18n-label]')) el.setAttribute('aria-label', t[el.dataset.i18nLabel]);
+
+  // ---------- storage ----------
+  const KEY = s => `milaan.bridgeHero.${s}`;
+  const read = (k, d) => { try { const v = localStorage.getItem(KEY(k)); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const write = (k, v) => { try { localStorage.setItem(KEY(k), JSON.stringify(v)); } catch {} };
+  const readBest = () => { try { return Math.max(0, parseInt(localStorage.getItem(KEY('best')), 10) || 0); } catch { return 0; } };
+  const save = { best: readBest(), bank: Number(read('bank', 0)) || 0, owned: read('owned', [0]), skin: Number(read('skin', 0)) || 0, muted: read('muted', false) === true };
+  if (!Array.isArray(save.owned) || !save.owned.includes(0)) save.owned = [0];
+  const persist = () => {
+    try { localStorage.setItem(KEY('best'), String(save.best)); } catch {}
+    write('bank', save.bank); write('owned', save.owned); write('skin', save.skin); write('muted', save.muted);
+  };
+
+  const $ = id => document.getElementById(id);
+  const canvas = $('canvas'), ctx = canvas.getContext('2d'), app = $('app');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const announce = s => { $('announcer').textContent = ''; setTimeout(() => { $('announcer').textContent = s; }, 30); };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+  // Hero skins: body, belly/face, headband, band tails, eye.
+  const SKINS = [
+    { body: '#22202f', face: '#f3d2b3', band: '#ff4d5e', eye: '#22202f', price: 0 },
+    { body: '#f4f4f0', face: '#f4f4f0', band: '#2b2b33', eye: '#2b2b33', ears: '#2b2b33', legs: '#2b2b33', line: '#2b2b33', patch: true, price: 10 },
+    { body: '#4cc36a', face: '#bff0a8', band: '#ffcb47', eye: '#1f3d22', price: 25 },
+    { body: '#8fa3c2', face: '#dbe6f5', band: '#3ad1b5', eye: '#ff4d5e', antenna: true, price: 50 },
+    { body: '#e0a92a', face: '#ffe9a3', band: '#ffffff', eye: '#5a3a00', shine: true, price: 100 },
+  ];
+
+  // ---------- audio ----------
+  let actx = null, growOsc = null, growGain = null;
+  function audio() {
+    if (save.muted) return null;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    } catch { return null; }
+  }
+  function tone(freq, dur, type = 'square', vol = 0.08, slide = 0, delay = 0) {
+    const a = audio(); if (!a) return;
+    const o = a.createOscillator(), g = a.createGain(), n = a.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(freq, n);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), n + dur);
+    g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(0.0001, n + dur);
+    o.connect(g); g.connect(a.destination); o.start(a.currentTime); o.stop(n + dur + 0.02);
+  }
+  const sfx = {
+    thud: () => { tone(120, 0.18, 'triangle', 0.16, -60); tone(60, 0.12, 'sine', 0.12); },
+    step: () => tone(380, 0.03, 'square', 0.015),
+    land: () => tone(520, 0.1, 'triangle', 0.08, 200),
+    perfect: () => { tone(784, 0.1, 'triangle', 0.09); tone(1047, 0.12, 'triangle', 0.09, 0, 0.08); tone(1568, 0.18, 'triangle', 0.08, 0, 0.16); },
+    cherry: () => tone(1250, 0.09, 'square', 0.045, 500),
+    flip: () => tone(500, 0.08, 'sine', 0.07, 400),
+    fall: () => tone(600, 0.7, 'sawtooth', 0.07, -520),
+    bump: () => tone(150, 0.2, 'square', 0.1, -80),
+    buy: () => { tone(660, 0.1, 'square', 0.06); tone(990, 0.15, 'square', 0.06, 0, 0.09); },
+  };
+  function growSound(on, len = 0) {
+    if (on) {
+      const a = audio(); if (!a) return;
+      if (!growOsc) {
+        growOsc = a.createOscillator(); growGain = a.createGain();
+        growOsc.type = 'triangle'; growOsc.frequency.value = 180;
+        growGain.gain.value = 0; growGain.gain.setTargetAtTime(0.045, a.currentTime, 0.02);
+        growOsc.connect(growGain); growGain.connect(a.destination); growOsc.start();
+      }
+      growOsc.frequency.setTargetAtTime(180 + len * 2.2, a.currentTime, 0.03);
+    } else if (growOsc) {
+      const o = growOsc, g = growGain, n = actx.currentTime;
+      g.gain.setTargetAtTime(0, n, 0.02); o.stop(n + 0.15);
+      growOsc = growGain = null;
+    }
+  }
+  function setMuted(m, quiet) {
+    save.muted = m; persist();
+    if (m) growSound(false);
+    $('mute').textContent = m ? '🔇' : '🔊';
+    $('mute').setAttribute('aria-pressed', String(m));
+    $('mute2').textContent = m ? t.soundOff : t.soundOn;
+    if (!quiet) announce(m ? t.soundOff : t.soundOn);
+  }
+
+  // ---------- world ----------
+  // The view is at least 360 units wide and 400 tall; the extra space goes to whichever axis is longer.
+  const MINW = 360, MINH = 400;
+  const HERO_W = 20, HERO_SCALE = 1.25, STICK_W = 3, TARGET = 8, PERFECT = TARGET / 2 + 0.5;
+  const GROW = 280, WALK = 230, DROP_TIME = 0.3, GRAVITY = 1500, MAX_STICK = 600;
+  const STEP = 1 / 120;
+  const view = { w: 0, h: 0, dpr: 1, s: 1, W: MINW, H: MINH };
+  const pillarTop = () => view.H - clamp(view.H * 0.32, 128, 300);
+  const anchorX = () => clamp(view.W * 0.22, 64, 160);
+
+  function resize() {
+    view.dpr = Math.min(2, window.devicePixelRatio || 1);
+    view.w = app.clientWidth; view.h = app.clientHeight;
+    canvas.width = Math.round(view.w * view.dpr); canvas.height = Math.round(view.h * view.dpr);
+    view.s = Math.min(view.w / MINW, view.h / MINH) || 1;
+    view.W = view.w / view.s; view.H = view.h / view.s;
+    if (R) R.cam = camTarget();
+    draw();
+  }
+
+  const S = { state: 'menu' };
+  let R = null, held = false, toastT = 0, shake = 0, clock = 0;
+
+  function makePillar(prev) {
+    const d = Math.min(1, R.score / 40);
+    const gap = rand(28 + 22 * d, 80 + 140 * d);
+    let w = rand(lerp(52, 18, d), lerp(96, 42, d));
+    if (R.score > 12 && Math.random() < 0.12) w = rand(13, 17);
+    const p = { x: prev.x + prev.w + gap, w, stick: 0, cherry: null };
+    if (gap >= 60 && Math.random() < 0.55) p.cherry = { x: rand(prev.x + prev.w + 22, p.x - 20), got: false };
+    return p;
+  }
+
+  function newRun() {
+    R = { score: 0, cherries: 0, combo: 0, perfects: 0, phase: 'idle', t: 0, why: '', tod: 0, todShown: 0, pops: [], rings: [] };
+    const first = { x: 0, w: 90, stick: 0, cherry: null };
+    R.pillars = [first];
+    R.cur = first;
+    R.next = makePillar(first);
+    R.pillars.push(R.next);
+    R.hero = { x: first.x + first.w - 10, dy: 0, vy: 0, rot: 0, flip: false, flipT: 0, walkT: 0 };
+    R.stick = { len: 0, a: -Math.PI / 2, rotT: 0 };
+    R.cam = camTarget();
+    held = false;
+  }
+  const camTarget = () => R.cur.x + R.cur.w - anchorX();
+  const curRight = () => R.cur.x + R.cur.w;
+
+  function press() {
+    if (S.state !== 'play') return;
+    if (R.phase === 'idle') { R.phase = 'grow'; held = true; growSound(true, R.stick.len); }
+    else if (R.phase === 'walk') tryFlip();
+  }
+  function release() {
+    held = false;
+  }
+
+  function tryFlip() {
+    const h = R.hero, right = curRight();
+    // Flipping is only possible while the hero is out over the gap on the stick.
+    if (h.x - HERO_W / 2 <= right + 1) return;
+    if (!h.flip && R.stickEnd >= R.next.x && h.x + HERO_W / 2 >= R.next.x) return;
+    h.flip = !h.flip; h.flipT = 1;
+    sfx.flip();
+  }
+
+  function drop() {
+    growSound(false);
+    R.phase = 'drop'; R.stick.rotT = 0;
+  }
+
+  function landStick() {
+    sfx.thud();
+    const end = curRight() + R.stick.len, n = R.next;
+    R.stickEnd = end;
+    R.success = end >= n.x && end <= n.x + n.w;
+    R.perfect = R.success && Math.abs(end - (n.x + n.w / 2)) <= PERFECT;
+    R.why = R.success ? '' : end < n.x ? 'short' : 'long';
+    if (R.perfect) {
+      R.rings.push({ x: n.x + n.w / 2, t: 0 });
+      R.pops.push({ text: t.perfect, x: n.x + n.w / 2, t: 0, gold: true });
+      sfx.perfect();
+      announce(t.perfect);
+    }
+    R.target = R.success ? n.x + n.w - 10 : end;
+    R.phase = 'walk'; R.hero.walkT = 0;
+  }
+
+  function arrive() {
+    const h = R.hero;
+    if (!R.success) {
+      R.phase = 'fall'; R.fallT = 0; h.vy = 0;
+      sfx.fall();
+      if (!reducedMotion) shake = 0.35;
+      return;
+    }
+    const gain = 1 + (R.perfect ? 1 : 0);
+    R.combo = R.perfect ? R.combo + 1 : 0;
+    if (R.perfect) R.perfects++;
+    const prevTod = Math.floor(R.score / 15);
+    R.score += gain;
+    R.next.stick = 0;
+    R.cur.stick = R.stick.len;
+    if (!R.perfect) R.pops.push({ text: '+1', x: h.x, t: 0 });
+    if (R.combo >= 2) toast(t.combo(R.combo));
+    sfx.land();
+    const tod = Math.floor(R.score / 15);
+    if (tod !== prevTod && tod > 0) { const name = [t.day, t.dusk, t.night][tod % 3]; toast(name); announce(name); }
+    // Shift: the reached pillar becomes current, a new pillar is generated beyond it.
+    R.prev = R.cur;
+    R.cur = R.next;
+    R.next = makePillar(R.cur);
+    R.pillars.push(R.next);
+    R.stick = { len: 0, a: -Math.PI / 2, rotT: 0 };
+    R.phase = 'shift'; R.shiftT = 0; R.shiftFrom = R.cam; R.shiftTo = camTarget();
+    updateHud();
+  }
+
+  function crash() {
+    R.why = 'flip';
+    R.phase = 'fall'; R.fallT = 0; R.hero.vy = -120;
+    sfx.bump(); sfx.fall();
+    if (!reducedMotion) shake = 0.35;
+  }
+
+  function step(dt) {
+    R.t += dt;
+    const h = R.hero;
+    if (R.phase === 'grow') {
+      R.stick.len = Math.min(MAX_STICK, R.stick.len + GROW * dt);
+      growSound(true, R.stick.len);
+      if (!held) drop();
+    } else if (R.phase === 'drop') {
+      R.stick.rotT += dt;
+      const k = clamp(R.stick.rotT / DROP_TIME, 0, 1);
+      R.stick.a = -Math.PI / 2 + (Math.PI / 2) * k * k;
+      if (k >= 1) landStick();
+    } else if (R.phase === 'walk') {
+      const before = h.x;
+      h.x = Math.min(R.target, h.x + WALK * dt);
+      h.walkT += dt;
+      if (Math.floor(before / 9) !== Math.floor(h.x / 9) && !h.flip) sfx.step();
+      const c = R.next.cherry;
+      if (c && !c.got && h.flip && Math.abs(h.x - c.x) < 13) {
+        c.got = true; R.cherries++;
+        R.pops.push({ text: '🍒', x: c.x, t: 0, low: true });
+        sfx.cherry(); updateHud();
+      }
+      if (h.flip && R.stickEnd >= R.next.x && h.x + HERO_W / 2 >= R.next.x) crash();
+      else if (h.x >= R.target) arrive();
+    } else if (R.phase === 'fall') {
+      R.fallT += dt;
+      if (R.why === 'short') R.stick.a = Math.min(Math.PI / 2, R.stick.a + dt * 7);
+      h.vy += GRAVITY * dt; h.dy += h.vy * dt;
+      h.rot += dt * (R.why === 'flip' ? -6 : 5);
+      if (R.fallT > 1.05) gameOver();
+    } else if (R.phase === 'shift') {
+      R.shiftT += dt;
+      const dur = reducedMotion ? 0.15 : 0.4, k = clamp(R.shiftT / dur, 0, 1);
+      R.cam = lerp(R.shiftFrom, R.shiftTo, k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+      if (k >= 1) {
+        R.phase = 'idle';
+        R.hero.flip = false;
+        R.pillars = R.pillars.filter(p => p.x + p.w > R.cam - 400);
+      }
+    }
+    if (h.flipT > 0) h.flipT = Math.max(0, h.flipT - dt * 8);
+    for (const p of R.pops) p.t += dt;
+    R.pops = R.pops.filter(p => p.t < 0.9);
+    for (const r of R.rings) r.t += dt;
+    R.rings = R.rings.filter(r => r.t < 0.6);
+  }
+
+  // ---------- drawing ----------
+  const PALETTES = [
+    { top: '#6cc3f0', bot: '#e3f5ff', sun: '#fff2a8', far: '#a5c9e2', mid: '#7cc49a', near: '#4f9e74', pillar: '#26243a', rim: '#4a4766', stick: '#3b2a1f', cloud: '#ffffff' },
+    { top: '#4a3a7e', bot: '#ffa36c', sun: '#ffd36b', far: '#b27596', mid: '#7a4f86', near: '#4b3365', pillar: '#241a35', rim: '#5d4580', stick: '#2b1d16', cloud: '#ffc7a8' },
+    { top: '#0a1130', bot: '#2a3a72', sun: '#f2efd6', far: '#26386a', mid: '#1b2a55', near: '#121d40', pillar: '#0b0e22', rim: '#6c7cff', stick: '#d8c7a0', cloud: '#3a4a86' },
+  ];
+  const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const PAL_RGB = PALETTES.map(p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, hexRgb(v)])));
+  function palette() {
+    const v = R ? R.todShown : 0;
+    const i = Math.floor(v) % 3, j = (i + 1) % 3, k = v - Math.floor(v);
+    const out = {};
+    for (const key in PALETTES[0]) {
+      const a = PAL_RGB[i][key], b = PAL_RGB[j][key];
+      out[key] = `rgb(${Math.round(lerp(a[0], b[0], k))},${Math.round(lerp(a[1], b[1], k))},${Math.round(lerp(a[2], b[2], k))})`;
+    }
+    out.night = i === 2 ? 1 - k : i === 1 ? k : 0;
+    return out;
+  }
+
+  function ridge(color, base, amp, freq, par, seed) {
+    const off = (R ? R.cam : 0) * par + seed;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(0, view.H);
+    for (let x = 0; x <= view.W + 8; x += 8) {
+      const u = x + off;
+      ctx.lineTo(x, base - amp * (0.55 * Math.sin(u * freq) + 0.3 * Math.sin(u * freq * 2.3 + 1.7) + 0.15 * Math.sin(u * freq * 5.1 + 0.4)) - amp * 0.4);
+    }
+    ctx.lineTo(view.W, view.H); ctx.closePath(); ctx.fill();
+  }
+
+  function drawBackground(pal) {
+    const g = ctx.createLinearGradient(0, 0, 0, view.H);
+    g.addColorStop(0, pal.top); g.addColorStop(1, pal.bot);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, view.W, view.H);
+    const cam = R ? R.cam : 0;
+    if (pal.night > 0.05) {
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 46; i++) {
+        const x = ((i * 137.5 - cam * 0.02) % view.W + view.W) % view.W, y = (i * 61.7) % (view.H * 0.55);
+        ctx.globalAlpha = pal.night * (0.45 + 0.4 * Math.sin(clock * (reducedMotion ? 0 : 1.6) + i));
+        ctx.fillRect(x, y, 1.6, 1.6);
+      }
+      ctx.globalAlpha = 1;
+    }
+    // Sun by day turns into a crescent moon by night.
+    const sx = view.W * 0.78, sy = view.H * 0.16;
+    ctx.fillStyle = pal.sun; ctx.globalAlpha = 0.25 * (1 - pal.night) + 0.08 * pal.night;
+    ctx.beginPath(); ctx.arc(sx, sy, 38, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1 - pal.night;
+    ctx.beginPath(); ctx.arc(sx, sy, 24, 0, 7); ctx.fill();
+    if (pal.night > 0.05) {
+      // crescent: the moon disc clipped by a second circle
+      ctx.save(); ctx.globalAlpha = pal.night;
+      ctx.beginPath(); ctx.rect(0, 0, view.W, view.H); ctx.arc(sx + 10, sy - 6, 21, 0, 7); ctx.clip('evenodd');
+      ctx.beginPath(); ctx.arc(sx, sy, 24, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = pal.cloud; ctx.globalAlpha = 0.75;
+    for (let i = 0; i < 5; i++) {
+      const span = view.W + 160;
+      const x = (((i * 211 - cam * 0.08 - clock * (reducedMotion ? 0 : 6)) % span) + span) % span - 80;
+      const y = view.H * (0.1 + (i % 3) * 0.09);
+      ctx.beginPath(); ctx.ellipse(x, y, 34, 10, 0, 0, 7); ctx.ellipse(x + 18, y - 7, 20, 10, 0, 0, 7); ctx.ellipse(x - 14, y - 4, 16, 8, 0, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    const top = pillarTop();
+    ridge(pal.far, top - 40, 70, 0.006, 0.12, 300);
+    ridge(pal.mid, top + 10, 45, 0.011, 0.3, 900);
+    ridge(pal.near, top + 60, 28, 0.02, 0.55, 40);
+  }
+
+  function rrect(g, x, y, w, h, r) {
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h);
+    g.fill();
+  }
+
+  function drawHero(x, footY, flip, rot, walkT, scale = 1, g = ctx, skin = save.skin) {
+    const ctx = g, sk = SKINS[skin] || SKINS[0];
+    ctx.save(); ctx.translate(x, footY);
+    if (scale !== 1) ctx.scale(scale, scale);
+    if (flip) ctx.scale(1, -1);
+    if (rot) { ctx.translate(0, -11); ctx.rotate(rot); ctx.translate(0, 11); }
+    const bob = walkT && !reducedMotion ? Math.abs(Math.sin(walkT * 22)) * 1.5 : 0;
+    // legs
+    ctx.fillStyle = sk.legs || sk.body;
+    const sw = walkT && !reducedMotion ? Math.sin(walkT * 22) * 2.5 : 0;
+    ctx.fillRect(-5 + sw, -5, 4, 5); ctx.fillRect(1 - sw, -5, 4, 5);
+    ctx.translate(0, -bob);
+    // band tails flutter behind
+    ctx.fillStyle = sk.band;
+    const flutter = reducedMotion ? 0 : Math.sin(clock * 12) * 2;
+    ctx.beginPath(); ctx.moveTo(-7, -16); ctx.lineTo(-15, -18 + flutter); ctx.lineTo(-14, -14 + flutter); ctx.closePath(); ctx.fill();
+    if (sk.ears) { ctx.fillStyle = sk.ears; ctx.beginPath(); ctx.arc(-5, -21, 3, 0, 7); ctx.arc(5, -21, 3, 0, 7); ctx.fill(); }
+    if (sk.antenna) { ctx.fillStyle = sk.band; ctx.fillRect(-0.75, -26, 1.5, 5); ctx.beginPath(); ctx.arc(0, -26, 2, 0, 7); ctx.fill(); }
+    ctx.fillStyle = sk.body;
+    rrect(ctx, -8, -21, 16, 17, 5);
+    if (sk.line) { ctx.strokeStyle = sk.line; ctx.lineWidth = 1.2; ctx.stroke(); }
+    ctx.fillStyle = sk.face;
+    rrect(ctx, -3, -17, 10, 6, 2);
+    if (sk.patch) { ctx.fillStyle = '#2b2b33'; ctx.beginPath(); ctx.ellipse(3.5, -14, 3, 2.6, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = sk.patch ? '#ffffff' : sk.eye;
+    ctx.fillRect(3, -15.5, 2, 2.5);
+    ctx.fillStyle = sk.band; ctx.fillRect(-8, -19, 16, 2.5);
+    if (sk.shine) { ctx.fillStyle = '#fff8'; ctx.fillRect(-6, -9, 2, 4); }
+    ctx.restore();
+  }
+
+  function outlined(text, x, y, size, fill, stroke = '#1f1d33') {
+    ctx.font = `900 ${size}px ${FONT}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = size * 0.16; ctx.strokeStyle = stroke; ctx.strokeText(text, x, y);
+    ctx.fillStyle = fill; ctx.fillText(text, x, y);
+  }
+
+  function draw() {
+    if (!R) return;
+    ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, 0, 0);
+    const pal = palette();
+    let sx = 0, sy = 0;
+    if (shake > 0) { sx = rand(-3, 3) * shake * 3; sy = rand(-3, 3) * shake * 3; }
+    ctx.save(); ctx.translate(sx, sy);
+    drawBackground(pal);
+    const top = pillarTop(), cam = R.cam;
+    const X = wx => wx - cam;
+    // pillars, their target marks and the bridges already crossed
+    for (const p of R.pillars) {
+      const x = X(p.x);
+      if (x > view.W + 20 || x + p.w < -20) continue;
+      ctx.fillStyle = pal.pillar; ctx.fillRect(x, top, p.w, view.H - top + 10);
+      ctx.fillStyle = pal.rim; ctx.fillRect(x, top, p.w, 2.5);
+      ctx.fillStyle = '#ff4d5e'; ctx.fillRect(x + p.w / 2 - TARGET / 2, top, TARGET, 3.5);
+      if (p.stick && p !== R.cur) { ctx.fillStyle = pal.stick; ctx.fillRect(x + p.w, top - STICK_W + 0.5, p.stick, STICK_W); }
+    }
+    for (const r of R.rings) {
+      const k = r.t / 0.6;
+      ctx.strokeStyle = '#ffcb47'; ctx.globalAlpha = 1 - k; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(X(r.x), top, 6 + k * 30, 3 + k * 10, 0, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // cherry hanging below the gap ahead
+    const c = R.next.cherry;
+    if (c && !c.got) {
+      const cx = X(c.x), cy = top + 15 + (reducedMotion ? 0 : Math.sin(clock * 3) * 1.5);
+      ctx.strokeStyle = '#3c8a3a'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx - 3, cy); ctx.quadraticCurveTo(cx, cy - 9, cx + 2, cy - 10); ctx.moveTo(cx + 4, cy + 1); ctx.quadraticCurveTo(cx + 3, cy - 7, cx + 2, cy - 10); ctx.stroke();
+      ctx.fillStyle = '#e0283f';
+      ctx.beginPath(); ctx.arc(cx - 3, cy + 2, 4, 0, 7); ctx.arc(cx + 4, cy + 3, 4, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffffffa0'; ctx.fillRect(cx - 5, cy, 1.5, 1.5); ctx.fillRect(cx + 2, cy + 1, 1.5, 1.5);
+    }
+    // current stick
+    if (R.phase !== 'shift' && R.phase !== 'idle' || R.stick.len > 0) {
+      const px = X(curRight()), py = top;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(R.stick.a + Math.PI / 2);
+      ctx.fillStyle = pal.stick; ctx.fillRect(-STICK_W + 0.5, -R.stick.len, STICK_W, R.stick.len);
+      ctx.restore();
+    }
+    const h = R.hero;
+    const flipY = h.flip ? 1 : 0;
+    drawHero(X(h.x), top + h.dy, flipY, h.rot, R.phase === 'walk' ? h.walkT : 0, HERO_SCALE);
+    for (const p of R.pops) {
+      ctx.globalAlpha = 1 - clamp((p.t - 0.5) / 0.4, 0, 1);
+      outlined(p.text, X(p.x), (p.low ? top + 30 : top - 40) - p.t * 26, p.gold ? 17 : 15, p.gold ? '#ffcb47' : '#ffffff');
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    if (!app.classList.contains('menu')) {
+      outlined(String(R.score), view.W / 2, Math.max(44, view.H * 0.11), 46, '#ffffff');
+      if (R.combo >= 2 && S.state !== 'over' && R.phase !== 'fall') outlined(t.combo(R.combo), view.W / 2, Math.max(44, view.H * 0.11) + 36, 15, '#ffcb47');
+    }
+  }
+
+  // ---------- UI ----------
+  function toast(s) { $('toast').textContent = s; $('toast').classList.add('show'); toastT = 1.3; }
+  function updateHud() { $('hCherries').textContent = R ? R.cherries : 0; }
+  function hideAll() { for (const id of ['menu', 'shop', 'paused', 'over']) $(id).hidden = true; }
+  function showMenu() {
+    S.state = 'menu'; hideAll(); app.classList.add('menu'); growSound(false); held = false;
+    if (!R || R.phase === 'fall') newRun();
+    $('mBest').textContent = save.best; $('mBank').textContent = save.bank;
+    $('menu').hidden = false; $('play').focus();
+  }
+  function skinIcon(i) {
+    const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+    const g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0);
+    drawHero(18, 31, 0, 0, 0, 1.15, g, i);
+    return c;
+  }
+  let shopFrom = 'menu';
+  function showShop(focusId) {
+    if (S.state !== 'shop') shopFrom = S.state;
+    S.state = 'shop'; hideAll(); $('shop').hidden = false; $('sBank').textContent = save.bank;
+    const el = $('slist'); el.textContent = '';
+    SKINS.forEach((sk, i) => {
+      const owned = save.owned.includes(i), cur = save.skin === i, name = t['sk' + i];
+      const d = document.createElement('div'); d.className = 'item';
+      d.appendChild(skinIcon(i));
+      const info = document.createElement('div');
+      const b0 = document.createElement('b'); b0.textContent = name;
+      const sp = document.createElement('span'); sp.textContent = owned ? '' : '🍒 ' + sk.price;
+      info.append(b0, sp); d.appendChild(info);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'sk' + i;
+      b.textContent = cur ? t.selected : owned ? t.select : t.buy;
+      b.disabled = cur || (!owned && save.bank < sk.price);
+      if (!b.disabled) b.classList.add('primary');
+      b.addEventListener('click', () => {
+        if (!owned) { if (save.bank < sk.price) return; save.bank -= sk.price; save.owned.push(i); sfx.buy(); announce(t.bought(name)); }
+        else announce(t.equipped(name));
+        save.skin = i; persist(); showShop('sk' + i);
+      });
+      d.appendChild(b);
+      el.appendChild(d);
+    });
+    const f = focusId && $(focusId); (f && !f.disabled ? f : $('sback')).focus();
+  }
+  function startRun() {
+    audio(); hideAll(); app.classList.remove('menu'); newRun(); updateHud();
+    S.state = 'play'; last = performance.now(); acc = 0; canvas.focus({ preventScroll: true });
+    announce(t.go);
+  }
+  let overAt = 0;
+  function gameOver() {
+    S.state = 'over'; growSound(false); held = false;
+    const isBest = R.score > save.best;
+    if (isBest) save.best = R.score;
+    save.bank += R.cherries; persist();
+    $('oScore').textContent = R.score; $('oCherries').textContent = R.cherries; $('oBest').textContent = save.best;
+    $('oWhy').textContent = t['why_' + R.why] || '';
+    $('oPerfect').textContent = t.perfects(R.perfects);
+    $('newbest').hidden = !isBest; $('over').hidden = false; $('oretry').focus();
+    overAt = performance.now();
+    announce(`${t.gameOver} ${t['why_' + R.why] || ''}. ${t.ran(R.score, R.cherries)}${isBest ? ' ' + t.newBest : ''}`);
+  }
+  function pause() {
+    if (S.state !== 'play') return;
+    S.state = 'paused'; held = false; growSound(false);
+    // A stick caught mid-growth waits for the next press instead of dropping on resume.
+    if (R.phase === 'grow') R.phase = 'idle';
+    $('paused').hidden = false; $('resume').focus();
+  }
+  function resume() { if (S.state !== 'paused') return; S.state = 'play'; $('paused').hidden = true; last = performance.now(); acc = 0; canvas.focus({ preventScroll: true }); }
+
+  $('play').addEventListener('click', startRun);
+  $('openShop').addEventListener('click', () => showShop());
+  $('oshop').addEventListener('click', () => showShop());
+  $('sback').addEventListener('click', () => shopFrom === 'over' ? (hideAll(), S.state = 'over', $('over').hidden = false, $('oretry').focus()) : showMenu());
+  $('pause').addEventListener('click', pause);
+  $('resume').addEventListener('click', resume);
+  $('quit').addEventListener('click', () => { R = null; showMenu(); });
+  $('omenu').addEventListener('click', () => { R = null; showMenu(); });
+  $('oretry').addEventListener('click', () => { if (performance.now() - overAt > 350) startRun(); });
+  $('mute').addEventListener('click', () => setMuted(!save.muted));
+  $('mute2').addEventListener('click', () => setMuted(!save.muted));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  addEventListener('blur', () => { held = false; });
+
+  const HOLD_KEYS = ['Space', 'ArrowUp', 'KeyW'];
+  addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.code === 'KeyM' && !e.repeat) { setMuted(!save.muted); return; }
+    if ((e.code === 'KeyP' || e.code === 'Escape') && (S.state === 'play' || S.state === 'paused')) { S.state === 'play' ? pause() : resume(); e.preventDefault(); return; }
+    if (e.target instanceof Element && e.target.closest('button')) return;
+    if (HOLD_KEYS.includes(e.code) && S.state === 'play') { e.preventDefault(); if (!e.repeat) press(); }
+  });
+  addEventListener('keyup', e => { if (HOLD_KEYS.includes(e.code)) release(); });
+  const pointers = new Set();
+  canvas.addEventListener('pointerdown', e => {
+    if (S.state !== 'play') return;
+    e.preventDefault();
+    pointers.add(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    press();
+  });
+  const up = e => { pointers.delete(e.pointerId); if (!pointers.size) release(); };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+    clock += dt;
+    if (S.state === 'play' && !document.hidden) {
+      acc += dt;
+      while (acc >= STEP) { step(STEP); acc -= STEP; if (S.state !== 'play') { acc = 0; break; } }
+    }
+    if (R) {
+      // Day → dusk → night → day: each phase holds for 10 points, then blends over the next 5.
+      const want = Math.floor(R.score / 15) + clamp((R.score % 15 - 10) / 5, 0, 1);
+      R.todShown += (want - R.todShown) * Math.min(1, dt * (reducedMotion ? 6 : 1.2));
+    }
+    if (shake > 0) shake = Math.max(0, shake - dt);
+    if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('show');
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  $('help').textContent = matchMedia('(pointer: coarse)').matches ? t.helpTouch : t.helpKeys;
+  setMuted(save.muted, true);
+  addEventListener('resize', resize);
+  newRun();
+  resize(); showMenu();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
