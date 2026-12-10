@@ -8,8 +8,8 @@ from pathlib import Path
 from html.parser import HTMLParser
 import html,json,re,hashlib
 ROOT=Path(__file__).resolve().parents[1]
-SOURCE=json.loads((ROOT/'src/i18n/privacy-source.json').read_text())
-DICTIONARY=json.loads((ROOT/'src/i18n/privacy-dictionary.json').read_text())
+SOURCE=json.loads((ROOT/'src/site/i18n/privacy-source.json').read_text())
+DICTIONARY=json.loads((ROOT/'src/site/i18n/privacy-dictionary.json').read_text())
 FILES={
 'aster-strike':('aster-privacy-policy.html','/aster-privacy-policy.html','/aster-tos.html'),
 'blokito-puzzle':('blokito-puzzle-privacy.html','/blokito-puzzle-privacy.html','/blockito-puzzle-tos.html'),
@@ -73,6 +73,6 @@ for game,(filename,path,terms) in FILES.items():
   locales[locale]=''.join(parser.result)
   coverage[f'{locale}/{game}']={'segments':len(parser.ids),'source_sha256':hashlib.sha256(original.encode()).hexdigest()}
  output[game]={'originalUrl':'https://game.lamian.dev'+path,'termsUrl':'https://game.lamian.dev'+terms,'sourceFile':filename,'locales':locales}
-(ROOT/'src/data/privacy-translations.json').write_text(json.dumps(output,ensure_ascii=False,indent=2)+'\n')
+(ROOT/'src/site/data/privacy-translations.json').write_text(json.dumps(output,ensure_ascii=False,indent=2)+'\n')
 (ROOT/'docs/ui-review/privacy-translation-coverage.json').write_text(json.dumps({'source':'Current approved English app privacy policies; translations retain source dates, providers, links and emails. Aster Strike revised 2026-10-30 and 2026-12-08 (iOS/App Store); earlier revisions archived.','translations':'Prepared by Codex. Translation generation does not modify English source policies.','coverage':coverage},indent=2)+'\n')
 print('Generated 49 complete privacy documents across 7 languages; no missing text segments.')

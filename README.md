@@ -1,119 +1,126 @@
-# Milaan Games website
+# Milaan Games website (lamian.dev)
 
-Astro + React with English as the default (`/`). Additional languages: Vietnamese (`/vi/`), Simplified Chinese (`/zh/`), French (`/fr/`), Thai (`/th/`), Japanese (`/ja/`) and Korean (`/ko/`). `/en/` remains an English alias. Public game imagery is a snapshot of the corresponding live Google Play listings; local game development assets are not used.
+A Next.js (App Router) site that runs on Cloudflare Workers with [vinext](https://github.com/cloudflare/vinext) and
+reads Cloudflare D1. English is the default (`/`); the site also has Vietnamese (`/vi/`), Simplified Chinese (`/zh/`),
+French (`/fr/`), Thai (`/th/`), Japanese (`/ja/`) and Korean (`/ko/`). The GTA 6 wiki adds de, es, es-mx, pt-br, it, pl,
+ru and zh-hant. `/en/…` redirects to the unprefixed URL.
 
-## Develop and verify
+The code is standard Next.js: `npm run next:build` / `next:start` run it on any Node host, with Postgres instead of D1
+(`DB_DRIVER=pg`, see [Run on Node + Postgres](#run-on-node--postgres)).
+
+```
+src/app/[lang]/(site)/        site pages: home, games, play (arcade), policies, profile, admin
+src/app/[lang]/[wiki]/        the game wikis (gta6, petit-planet), rendered from D1; petit-planet/{codes,greenmarket,glenns-goods} are live pages
+src/app/api/[...path]/        player accounts, saves, scores, Petit Planet API (src/server/)
+src/app/{robots.txt,llms.txt,sitemap.xml,…}/   root files; /sitemap/<wiki>.<lang>.xml for the wikis
+src/components/, src/site/    components, data, i18n, browser scripts (site/client), styles
+src/lib/store/                the wiki's reads: D1 (default) or Postgres
+src/proxy.ts                  language prefixes and trailing slashes
+worker-entry.ts               the Worker: vinext + www redirect + cron (Petit Planet code bot)
+data/<wiki>/                  wiki content as structured JSON, the source of truth (docs/DATA.md)
+db/                           D1 and Postgres schemas for the wiki
+migrations/                   D1 migrations of lamian-players (accounts, scores, Petit Planet live data)
+public/, legacy/              static files, including the hash-locked original policies
+```
+
+## Develop
 
 ```sh
 npm install
-npm run dev -- --background
-npm run astro -- dev status
-npm run astro -- dev logs
-npm run astro -- dev stop
-npm run verify
+npm run db:seed:d1 -- --local        # load data/ into wrangler's local D1 (.wrangler/state)
+npx wrangler d1 migrations apply lamian-players --local
+npm run dev                           # http://localhost:3000 (vite dev, runs in workerd)
 ```
 
-`npm run verify` builds `dist/` and checks the legacy policy file hashes, all seven app policy paths, downloaded media, all seven site languages, 49 complete privacy documents, four extensionless legacy aliases, and GitHub Pages configuration.
+Check a production build locally:
+
+```sh
+npm run build
+npm run preview                       # the build in workerd (vite preview), http://localhost:8787
+npm run verify -- http://localhost:8787 --dist dist/client
+npm run typecheck && npm run lint
+```
+
+`npm run verify` (scripts/verify.ts) checks the legacy policy hashes and archives, every app policy URL, store media,
+the playable games, sitemaps, robots/llms, translation keys, and SEO and content of every site page and policy
+document. It works against any running copy of the site (`--dev` for `npm run dev`).
+
+## Deploy
+
+Pushes to `master` deploy through GitHub Actions (`.github/workflows/deploy-cloudflare.yml`): type-check, build,
+D1 migrations of `lamian-players`, seed of the wiki data (only changed rows), then `vinext-cloudflare deploy` of the
+Worker `lamian-site` (custom domains lamian.dev and www.lamian.dev, cron every 30 minutes). Manually: `npm run deploy`.
+A new deployment starts with an empty page cache.
+
+Secrets on the Worker (`wrangler secret put …`): `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` (sign-up and reset emails),
+`ANTHROPIC_API_KEY` (optional, Petit Planet code bot), `REVALIDATE_TOKEN` (purges cached wiki pages after a seed).
+`ADMIN_EMAILS` in `wrangler.jsonc` lists the verified player accounts allowed into `/admin/petit-planet/`.
+GitHub Actions needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets and the `GOOGLE_SITE_VERIFICATION`
+variable.
+
+## Game wikis (GTA 6, Petit Planet)
+
+Content is structured data in `data/<wiki>/` (entities with typed fields, per-language texts and labels); see
+[docs/DATA.md](docs/DATA.md). Pages are rendered from D1 (`lamian-wiki-data`) and cached for up to 7 days (ISR).
+
+1. Edit the JSON and run `npm run validate -- <wiki>`.
+2. `npm run db:seed:d1 -- --remote` writes only the rows that changed (D1 Free allows 100,000 written rows a day;
+   `--max-writes` caps a run and the next run continues), then calls `/api/revalidate` with `REVALIDATE_TOKEN` (from
+   the environment or `.env.local`) so pages re-render. CI runs the same seed on every deploy.
+
+Wiki images and fonts are in the public R2 bucket `lamian-media`, served at `https://media.lamian.dev`; upload new ones
+with `npm run upload:wiki-media -- <wiki>` (files under `public/media/<wiki>`, `public/fonts/<wiki>`, not committed).
+
+The Petit Planet live pages read `lamian-players`: codes (with votes and a bot that checks sources every 30 minutes),
+Greenmarket star codes and Glenn's goods. The admin page is `/admin/petit-planet/`.
+
+### Run on Node + Postgres
+
+```sh
+npm run db:dev                       # local Postgres 17 on 127.0.0.1:5433 (embedded-postgres, data in .pgdata/)
+npm run db:seed                      # load data/ into it (db/schema.sql)
+npm run next:dev                     # next dev with DB_DRIVER=pg
+```
+
+`DATABASE_URL` points at the server (on Cloudflare, a Hyperdrive connection string); `DATABASE_PREPARE=false` behind a
+transaction-mode pooler. The player API and Petit Planet live data still need D1 (`lamian-players`).
 
 ## Refresh published game imagery
 
 ```sh
 npm run sync:media
-npm run verify
 ```
 
-This reads Google Play in Vietnamese/Vietnam and English/US, downloads the currently published icon and screenshots, and generates `src/data/game-media.json`. Media provenance and hashes are recorded in `docs/ui-review/google-play-media-manifest.json`. Python 3, curl and network access are required. Existing app policy URLs and policy content are not modified by this command.
-
-## Deploy automatically with GitHub Actions
-
-The workflow is `.github/workflows/deploy-pages.yml`. It builds this source and publishes `dist/` directly to GitHub Pages using the built-in `GITHUB_TOKEN`; no personal access token or `gh-pages` branch is needed.
-
-The target repository `dungnt8805/zeakar_games` currently uses **master** as its default branch. The workflow:
-
-- Builds and checks pull requests targeting `master`, without deploying them.
-- Builds and deploys on pushes to `master`.
-- Allows manual runs from **Actions → Build and deploy GitHub Pages → Run workflow**. Select `master` to deploy; runs on other branches only build.
-- Runs `npm ci` with Node.js 24, then `npm run verify`. A missing policy or an unreviewed change to its recorded hash blocks deployment.
-
-### One-time repository setup
-
-1. Put this project's **source files at the root of the existing repository** on `master`, including `.github/`, `src/`, `scripts/`, `public/`, `legacy/`, `docs/ui-review/*manifest.json`, `package.json`, `package-lock.json` and Astro/TypeScript configuration. Do not upload only the old deployment ZIP for this workflow: it contains compiled output, not the source required to build. Do not commit `node_modules/` or `dist/`.
-2. In the repository's **Settings → Pages → Build and deployment → Source**, select **GitHub Actions**.
-3. Set **lamian.dev** under Custom domain and point the Cloudflare apex CNAME to `dungnt8805.github.io`. Keep `game.lamian.dev` proxied and redirect it to the apex with the same path and query string. Keep Enforce HTTPS enabled once available. The Astro configuration uses this domain at the root; do not set a `/zeakar_games` base path.
-4. Push the source/workflow to `master`, or run the workflow manually. If an environment protection rule requests approval, approve the `github-pages` deployment in Actions.
-5. Check `/`, `/en/`, `/policies/`, the seven original app policy URLs below, and `/app-ads.txt` after the deployment succeeds.
-
-The workflow publishes the entire verified build, including all legacy policy files, `CNAME`, `.nojekyll`, `_astro/`, and `media/`. It does not commit build output back into the source branch. Existing policy URLs in apps and Google Play require no changes.
+This reads Google Play in Vietnamese/Vietnam and English/US, downloads the published icon and screenshots, and writes
+`src/site/data/game-media.json`. Media provenance and hashes are in `docs/ui-review/google-play-media-manifest.json`.
+Python 3, curl and network access are required. App policy URLs and content are not modified.
 
 ## Refresh the Aster Strike browser demo
 
-The Aster Strike game page embeds a self-contained HTML5 build from the Galaxy Shooter project's playable ad sources. The website's GitHub Pages build uses the bundled copy and does not need access to the game repository.
-
 ```sh
 python3 -I scripts/sync-aster-playable.py /path/to/galaxy-shooter
-npm run verify
 ```
 
-Use a checkout with the playable assets available through Git LFS. Commit the refreshed files under `public/playable/aster-strike/` with the site changes.
-
-## Game wikis (Petit Planet, GTA 6)
-
-`/petit-planet/` (site's seven languages) and `/gta6/` (15 languages: gameta's 13, plus Vietnamese and Thai translated by `scripts/wiki-translate.py`) mirror the wikis from gameta.gg, used with permission. Pages keep gameta's markup and stylesheet (scoped to `.ppw` / `.g6w`) under the site header and footer. Everything stays on the Cloudflare Free plan:
-
-| Part | Where it lives | How it is updated |
-|---|---|---|
-| Wiki pages | D1 `lamian-wiki` (`pages` table, gzip HTML), source `src/data/<wiki>/pages.<lang>.json.gz` | sync, then `npm run upload:wiki -- <wiki>` (no deploy needed) |
-| Page shells, wiki CSS, search indexes, Petit Planet's Codes/Greenmarket/Glenn's Goods pages | static assets (`src/pages/[...locale]/<wiki>/`) | build and deploy |
-| Images and fonts | public R2 bucket `lamian-media` at `https://media.lamian.dev`; local copy in `public/media/<wiki>/`, `public/fonts/<wiki>/` (git-ignored) | sync, then `npm run upload:wiki-media -- <wiki>` |
-| Petit Planet codes, Greenmarket, Glenn's Goods | D1 `lamian-players` (`pp_*`) | admin page, players, code bot (cron) |
-
-The worker (`worker/wiki.ts`) serves every wiki URL that isn't a static file by filling that locale's shell (`/<lang>/<wiki>/__shell__/`, never served directly) with the page from D1, edge-cached for ten minutes; a page missing in a locale shows the English text with `noindex`. Only page and API requests run the worker (`run_worker_first` in `wrangler.jsonc`); bundles, site images and wiki media skip it, so a page view costs about one of the Free plan's 100,000 daily requests. Image and font URLs are rewritten to the media domain by `scripts/media-origin.mjs` after the build and by the worker at render time (`src/lib/media-origin.mjs`; `MEDIA_ORIGIN=` keeps site paths, e.g. for `astro preview` or `wrangler dev` with `MEDIA_ORIGIN=""` in `.dev.vars`).
-
-Refresh a wiki after a game update:
-
-```sh
-npm run sync:petit-planet                       # or: npm run sync:gta6 (crawl, keeps cached pages + build)
-python3 -I scripts/sync-wiki.py gta6 crawl --refresh   # re-download every page, not only new ones
-python3 -I scripts/wiki-translate.py gta6 vi extract   # GTA 6 only: strings the vi/th memory lacks -> .cache/gta6/i18n/vi/todo-*.json
-#   translate each todo-NN.json into done-NN.json (same keys), then:
-python3 -I scripts/wiki-translate.py gta6 vi merge && python3 -I scripts/wiki-translate.py gta6 vi apply   # same for th
-npm run upload:wiki -- gta6                     # changed pages to D1 (Free plan: 100,000 rows written a day)
-npm run upload:wiki-media -- gta6               # new/changed images and fonts to R2
-npm run verify                                  # then deploy if shells, CSS or live pages changed
-```
-
-One-time R2 setup: enable R2 in the Cloudflare dashboard (needs a payment method; usage here stays in the free tier), then `npx wrangler r2 bucket create lamian-media`; in the bucket's Settings → Custom Domains connect `media.lamian.dev`; and allow the site to load the fonts with `npx wrangler r2 bucket cors set lamian-media --file scripts/r2-cors.json`. Upload media before deploying, or images and fonts 404.
-
-The crawl reads gameta's sitemap and follows links (clothes, furniture and other item pages are not in the sitemaps). The build rewrites links to this site's locale paths and media to `/media/<wiki>/`, and leaves `<!--pp:codes-->` / `<!--pp:market-->` markers where Petit Planet renders live data. Menus, search, filters, sorting, tabs and "show more" are wired up by `src/lib/petit-planet-client.ts` and `src/lib/gta6-client.ts`; a filter menu is hidden when matching card text cannot reproduce the counts it shows. The interactive GTA 6 maps are drawn by gameta's own app and are not mirrored. Petit Planet still syncs through `scripts/sync-petit-planet.py`; GTA 6 through `scripts/sync-wiki.py`.
+Use a checkout of the Galaxy Shooter project with its playable assets (Git LFS). Commit the refreshed files under
+`public/playable/aster-strike/`.
 
 ## Google Search Console
 
-The site builds a static `/sitemap.xml` with the seven homepages and all localized game pages. Each game has an English URL at `/games/{game-id}/` and a localized URL at `/{locale}/games/{game-id}/`. The sitemap lists the canonical marketing pages. Legacy aliases and legal documents stay accessible at their existing URLs.
-
-1. In [Google Search Console](https://search.google.com/search-console), add the URL-prefix property `https://lamian.dev/` and select **HTML tag**.
-2. Copy the value inside the tag's `content` attribute into the GitHub repository variable `GOOGLE_SITE_VERIFICATION` under **Settings → Secrets and variables → Actions → Variables**.
-3. Deploy the site, click **Verify** in Search Console, then submit `sitemap.xml` under **Sitemaps**. Keep the variable set for future builds.
-
-For local builds, pass the same variable as an environment variable or put it in an untracked `.env` file.
+`/sitemap.xml` is an index of `/sitemap-site.xml` (homes, games, arcade, policies) and one sitemap per wiki and
+language (`/sitemap/<wiki>.<lang>.xml`). Put the Search Console HTML-tag value in the GitHub variable
+`GOOGLE_SITE_VERIFICATION` (or `.env` locally); the English home page renders it.
 
 ## Localized privacy policies
 
-`/policies/` is the default English directory. Other languages use `/{locale}/policies/`; each game has a readable policy at `/{locale}/policies/{game-id}/` (omit `/en` for canonical English). The language picker preserves the current game/page. Every translated policy links to its original English URL.
+`/policies/` is the English directory; other languages use `/{locale}/policies/` and each game has
+`/{locale}/policies/{game-id}/`. Every translated policy links to its original English URL. Aster Strike was revised
+at the owner's request on 2026-10-30 (accounts, asynchronous co-op, purchases, account deletion) and on 2026-12-08
+(iOS/App Store: Apple purchases, Game Center, App Tracking Transparency/IDFA); earlier revisions are archived in
+`docs/policies/archive/`, approved revisions and hashes are in the manifest. Other app policies are unchanged.
 
-The original policy URLs in the table below continue to serve the English documents. Aster Strike was revised at the owner’s request on 2026-10-30 for accounts, asynchronous co-op, purchases and account deletion, with all seven language versions updated. It was revised again on 2026-12-08 for the iOS/App Store release (Apple purchases, Game Center, App Tracking Transparency/IDFA), adding text without changing earlier statements. Previous revisions are archived in `docs/policies/archive/`; approved revisions and hashes are recorded in the manifest. All other app policies remain unchanged. Terms of service remain available through their original English links from the directory.
-
-Translations are maintained in `src/i18n/privacy-dictionary.json`, with original text segments in `src/i18n/privacy-source.json`. Generate localized documents without calling any external service:
-
-```sh
-npm run sync:policies
-npm run verify
-```
-
-The generation command refuses unmapped source text or missing translations. The build verifier checks all locale routes, original URLs, effective dates and child-age thresholds. Site text and game descriptions are in `src/i18n/messages.json` and `src/i18n/game-texts.json`. Non-Vietnamese pages use the published English game artwork; this task does not create translated screenshots.
-
-### Optional manual upload
-
-Run `npm run verify` and publish the **contents of `dist/`** to the existing static hosting root, including hidden files. The optional deployment ZIP contains those built files at its root; it is useful for manual uploads, not as the input for the Actions workflow.
+Translations live in `src/site/i18n/privacy-dictionary.json`, with the original text in
+`src/site/i18n/privacy-source.json`. Regenerate the localized documents (no external service) with
+`npm run sync:policies`, then `npm run verify`. The generator refuses unmapped source text or missing translations.
 
 ## Original policy URLs remain unchanged
 
@@ -127,22 +134,21 @@ Run `npm run verify` and publish the **contents of `dist/`** to the existing sta
 | Math Challenge | https://game.lamian.dev/math_privacy |
 | Sudoku Challenge | https://game.lamian.dev/sudoku_policy |
 
-`public/` contains the original HTML policies and terms, legacy Markdown files, rendered `/privacy.html` and `/tos.html` aliases, their supporting CSS and email script, `app-ads.txt`, and `CNAME`. `legacy/` contains exact live snapshots served through `/privacy`, `/math_privacy`, `/sudoku_policy`, and `/tos` routes. `docs/ui-review/legacy-policy-manifest.json` records their source and hashes. The old spelling `blockito-puzzle-tos.html` is intentional and preserved. `/policies/` is the new directory of per-game policies; `/privacy` and `/privacy.html` remain the original Matching Pairs policy. The table above matches the actual privacy links currently registered on Google Play, including extensionless paths.
+`public/` holds the original HTML policies and terms, legacy Markdown, the `/privacy.html` and `/tos.html` aliases with
+their CSS and email script, `app-ads.txt` and `CNAME`. `legacy/` holds exact live snapshots served at `/privacy`,
+`/math_privacy`, `/sudoku_policy` and `/tos`. `docs/ui-review/legacy-policy-manifest.json` records their sources and
+hashes. The old spelling `blockito-puzzle-tos.html` is intentional.
 
-The current snapshot was retrieved on 2026-10-29. Any later upstream policy or app-ads changes should be incorporated before publishing; update the provenance manifest only after reviewing the replacement content. Existing rating/download figures and gameplay descriptions were not refreshed as part of the image update.
+**Presentation:** the build (`scripts/legacy-policies.ts`) adds the shared legal-document layout to the original
+HTML policies as marked, removable wrappers; `public/` and `legacy/` stay untouched, and `npm run verify` strips the
+wrappers and checks the original bytes against the recorded SHA-256.
 
-Workflow references: [Astro on GitHub Pages](https://docs.astro.build/en/guides/deploy/github/) and [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+## Website analytics and domain
 
-## Policy presentation
+GA4 web stream **Lamian Website**, Measurement ID `G-VGWV9V79S8`, loaded only after the visitor opts in
+(`src/components/site/Analytics.tsx`, `src/site/lib/analytics.ts`); advertising consent is separate. Custom events:
+`store_click` (`store`, `app_id`), `demo_open` (`game_id`), `game_fullscreen` (`game_id`), `game_frame_load`
+(`game_id`), each with `site_language`. Legacy policy payloads and standalone game frames have no GA4.
 
-`npm run build` builds Astro and applies the shared legal-document layout to the 20 original HTML policy/terms routes. Styling is added as marked, removable HTML wrappers; the source documents in `public/` and `legacy/` remain untouched. The build verifier removes only those presentation wrappers and checks the original payload against its preserved SHA-256 value. Translated policy pages use the same stylesheet, semantic section headings, desktop contents navigation and a collapsible mobile contents menu. Presentation changes preserve policy text, dates, contacts and app URLs. Owner-authorized content revisions are tracked separately in the manifest and policy revision notes.
-
-## Website analytics and domain migration (2026-11-12)
-
-GA4 web stream: **Lamian Website**, Measurement ID `G-VGWV9V79S8`, URL `https://lamian.dev`. The website property is separate from the Aster Strike app property (under the existing Aster Strike Analytics account). `src/components/Analytics.astro` and `src/lib/analytics.ts` load Google Analytics only after the visitor opts in. The Analytics button lets visitors decline later. Advertising consent is separate. Local previews do not send analytics.
-
-Pageviews and enhanced measurement use GA4. Custom events: `store_click` (`store`, `app_id`), `demo_open` (`game_id`), `game_fullscreen` (`game_id`), and `game_frame_load` (`game_id`); each includes `site_language`. Frame load is a browser load event, not proof of successful game initialization or active gameplay. Store clicks are not app installs. Legacy app privacy payloads and standalone game iframe assets do not have GA4 injected.
-
-Cloudflare redirect specification: match `(http.host eq "game.lamian.dev")`, redirect dynamically to `concat("https://lamian.dev", http.request.uri.path)`, status **301**, **Preserve query string** enabled. This preserves old app policy URLs through redirects. Do not redirect unrelated subdomains.
-
-Previous apex CNAME: `ec2-47-129-174-142.ap-southeast-1.compute.amazonaws.com` (proxied). Previous GitHub Pages custom domain: `game.lamian.dev`. Keep these values for rollback. Historical manifests still record the original game domain and published app policy URLs.
+Cloudflare redirect rule: `(http.host eq "game.lamian.dev")` → `concat("https://lamian.dev", http.request.uri.path)`,
+301, preserve query string, so old app policy URLs keep working.

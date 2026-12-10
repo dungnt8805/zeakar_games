@@ -1,4 +1,4 @@
-"""Build src/data/petit-planet/market.json and codes-seed.json from a gameta.gg Petit Planet mirror, and download their icons.
+"""Build src/site/data/petit-planet/market.json and codes-seed.json from a gameta.gg Petit Planet mirror, and download their icons.
 
 Usage: python3 -I scripts/import-petit-planet-market.py <raw-dir> <repo-dir> [--no-download]
 

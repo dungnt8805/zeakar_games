@@ -1,5 +1,5 @@
 // Upload a mirrored wiki's images and fonts (public/media/<wiki>, public/fonts/<wiki>) to the public R2 bucket
-// lamian-media, which serves them at https://media.lamian.dev (src/lib/media-origin.mjs). Keys are the site paths.
+// lamian-media, which serves them at https://media.lamian.dev (src/site/lib/media-origin.mjs). Keys are the site paths.
 //
 //   node scripts/upload-wiki-media.mjs gta6            # remote bucket (production), through the Cloudflare API
 //   node scripts/upload-wiki-media.mjs gta6 --local    # wrangler dev's local bucket, through wrangler (slow)

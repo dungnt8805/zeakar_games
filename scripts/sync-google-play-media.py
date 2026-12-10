@@ -57,7 +57,7 @@ def main():
     args = argparse.ArgumentParser()
     args.add_argument('--page-cache', type=Path)
     options = args.parse_args()
-    source = (ROOT / 'src/data/games.ts').read_text()
+    source = (ROOT / 'src/site/data/games.ts').read_text()
     apps = re.findall(r"id: '([^']+)',\s+privacyUrl:.*?googlePlayUrl: '([^']+)'", source, re.S)
     if len(apps) != 7: raise ValueError('Expected the existing 7-game catalog')
     listings = []
@@ -92,7 +92,7 @@ def main():
         screenshots = list(dict.fromkeys(media[(game, sized(value, 'w720'))]['path'] for _, value in sorted(listing.screenshots.items())))
         catalog.setdefault(game, {})[locale] = {'icon': icon, 'banner': screenshots[0], 'screenshots': screenshots}
         provenance.append({'id': game, 'locale': locale, 'listing': url, 'published_title': listing.title, 'app_policy_url': listing.privacy_url, 'screenshot_count': len(screenshots)})
-    (ROOT / 'src/data/game-media.json').write_text(json.dumps(catalog, indent=2) + '\n')
+    (ROOT / 'src/site/data/game-media.json').write_text(json.dumps(catalog, indent=2) + '\n')
     report = {'fetched_at': datetime.now(timezone.utc).isoformat(), 'source': 'Public Google Play listing; no local draft game assets used.', 'listings': provenance, 'assets': list(media.values())}
     (ROOT / 'docs/ui-review/google-play-media-manifest.json').write_text(json.dumps(report, indent=2) + '\n')
     print(f'Synced {len(apps)} games, {len(listings)} localized listings, {len(media)} unique images ({sum(a["bytes"] for a in media.values()):,} bytes).')
