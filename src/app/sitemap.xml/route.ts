@@ -1,4 +1,4 @@
-import { sitemapIndex, wikiSitemaps } from '@/lib/site-files';
+import { sitemapIndex } from '@/lib/site-files';
 import { SITE } from '@/site/seo';
 
 // The sitemap index: the site pages, then each wiki's per-language sitemaps (a sitemap index can't list another
@@ -6,9 +6,6 @@ import { SITE } from '@/site/seo';
 export const revalidate = 86400;
 
 export async function GET() {
-	return sitemapIndex([
-		new URL('/sitemap-site.xml', SITE).href,
-		...(await wikiSitemaps('petit-planet')),
-		...(await wikiSitemaps('gta6')),
-	]);
+	// The wikis are switched off (worker-entry.ts), so only the site pages are listed.
+	return sitemapIndex([new URL('/sitemap-site.xml', SITE).href]);
 }

@@ -10,6 +10,9 @@ import { ThemeSwitcher } from './ThemeSwitcher';
 export type WikiHeader = { name: string; href: string; sections: string; search: string };
 
 const STORE = 'https://play.google.com/store/apps/developer?id=Milaan';
+/** The wikis are switched off (worker-entry.ts answers 404 for them); flip to show the Wikis menu again. */
+const WIKIS_ON = false;
+
 // Pictures for the Wikis menu (the wikis' own home art, served from the media domain).
 const WIKI_ART = { 'petit-planet': '/media/petit-planet/ui/hero_planet.webp', gta6: '/media/gta6/people/jason-and-lucia/09.webp' };
 
@@ -84,10 +87,13 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 							))}
 						</div>
 					</details>
-					<details className={`nav-menu${section === 'wikis' ? ' is-active' : ''}`}>
-						<summary>{h.wikis}<Caret /></summary>
-						<div className="nav-panel nav-panel--wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div>
-					</details>
+					{/* The Wikis menu is hidden while the wikis are switched off (worker-entry.ts WIKIS_OFF). */}
+					{WIKIS_ON ? (
+						<details className={`nav-menu${section === 'wikis' ? ' is-active' : ''}`}>
+							<summary>{h.wikis}<Caret /></summary>
+							<div className="nav-panel nav-panel--wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div>
+						</details>
+					) : null}
 					<a href={about} className="nav-link">{t.about}</a>
 				</nav>
 
@@ -124,8 +130,8 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 							<span><strong>{g.label}</strong><small>{g.desc}</small></span>
 						</a>
 					))}
-					<p className="mobile-menu-label">{h.wikis}</p>
-					<div className="mobile-wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div>
+					{WIKIS_ON ? <p className="mobile-menu-label">{h.wikis}</p> : null}
+					{WIKIS_ON ? <div className="mobile-wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div> : null}
 					<div className="mobile-menu-foot">
 						<a href={about} className="mobile-menu-about">{t.about}</a>
 						<a href={STORE} target="_blank" rel="noopener noreferrer" className="header-store header-store--block"><PlayMark /><span>Google Play</span></a>

@@ -119,7 +119,8 @@ let wikiUrls = 0;
 await check(async () => {
 	const parts = locs(await text('/sitemap.xml'));
 	assert.equal(parts[0], `${SITE}/sitemap-site.xml`, 'Sitemap index must start with the site pages');
-	for (const wiki of ['petit-planet', 'gta6']) assert(parts.some(p => p.startsWith(`${SITE}/sitemap/${wiki}.`)), `Sitemap index lacks the ${wiki} sitemaps`);
+	// The wikis are switched off (worker-entry.ts WIKIS_OFF): the index lists the site pages only.
+	assert(!parts.some(p => /\/sitemap\/(?:petit-planet|gta6)\./.test(p)), 'Sitemap index lists the switched-off wikis');
 	await pool(parts.slice(1), async part => {
 		const urls = locs(await text(new URL(part).pathname));
 		assert(urls.length > 0 && urls.length < 50_000, `${part} has ${urls.length} URLs (must be 1–49,999)`);
@@ -130,7 +131,10 @@ await check(async () => {
 	const siteUrls = locs(await text('/sitemap-site.xml'));
 	assert.deepEqual([...siteUrls].sort(), [...expectedUrls].sort(), 'Site sitemap must list every canonical site page once');
 });
-for (const legacy of ['/sitemap-gta6.xml', '/sitemap-petit-planet.xml']) await check(async () => assert(locs(await text(legacy)).length > 0, `${legacy} is empty`));
+// The switched-off wikis answer 404 everywhere, before the app (worker-entry.ts).
+for (const off of ['/gta6/', '/vi/gta6/', '/petit-planet/', '/th/petit-planet/codes/', '/sitemap-gta6.xml', '/sitemap/gta6.en.xml', '/api/pp/codes']) {
+	await check(async () => assert.equal((await fetch(origin + off, { redirect: 'manual' })).status, 404, `${off} must answer 404 while the wikis are off`));
+}
 await check(async () => assert((await text('/robots.txt')).includes(`Sitemap: ${SITE}/sitemap.xml`), 'Missing robots.txt sitemap URL'));
 await check(async () => {
 	const llms = await text('/llms.txt');
