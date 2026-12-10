@@ -20,6 +20,7 @@ const eslintConfig = defineConfig([
     "public/**",
     "legacy/**",
     "release/**",
+    ".claude/**",
   ]),
 ]);
 
