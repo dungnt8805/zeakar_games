@@ -1,5 +1,4 @@
-import { LanguageSwitcher } from '@/components/site/LanguageSwitcher';
-import { ThemeSwitcher } from '@/components/site/ThemeSwitcher';
+import { SiteHeader } from '@/components/site/SiteHeader';
 import { getGames } from '@/site/data/games';
 import PRIVACY from '@/site/data/privacy-translations.json';
 import { LANGUAGE_NAMES, UI_TRANSLATIONS, localizedPath, type Locale } from '@/site/i18n/ui';
@@ -21,7 +20,7 @@ export function PolicyPage({ lang, gameId }: { lang: Locale; gameId: PolicyId })
 		<>
 			{/* eslint-disable-next-line @next/next/no-css-tags -- the shared legacy policy stylesheet in public/, as on the Astro site */}
 			<link rel="stylesheet" href="/assets/css/policy-pages.css" precedence="policy" />
-			<header className="legal-header"><div className="legal-header-inner"><a className="legal-brand" href={localizedPath(lang)}><span className="legal-brand-mark" aria-hidden="true">m</span><span>MILAAN<small>GAMES STUDIO</small></span></a><div className="legal-header-links"><a href={localizedPath(lang, '/policies/')}>{t.legal}</a><LanguageSwitcher currentLang={lang} path={`/policies/${gameId}/`} /><ThemeSwitcher currentLang={lang} /></div></div></header>
+			<SiteHeader lang={lang} path={`/policies/${gameId}/`} />
 			<main id="main-content" tabIndex={-1} className="legal-page">
 				<a className="legal-back" href={localizedPath(lang, '/policies/')}><span aria-hidden="true">←</span>{t.title}</a>
 				{/* eslint-disable-next-line @next/next/no-img-element -- pre-sized store icon */}

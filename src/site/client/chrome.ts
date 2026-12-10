@@ -12,11 +12,36 @@ export function initMobileMenu() {
 	matchMedia('(min-width: 1024px)').addEventListener('change', event => { if (event.matches) close(); });
 }
 
+/**
+ * The header's group menus (Games, Wikis): <details> disclosures that close on an outside click, Escape, or when
+ * another menu or picker opens. Also marks the header once the page has scrolled, for its shadow.
+ */
+export function initNavMenus() {
+	const header = document.querySelector<HTMLElement>('.site-header');
+	if (header) {
+		const mark = () => header.classList.toggle('is-scrolled', scrollY > 4);
+		mark();
+		addEventListener('scroll', mark, { passive: true });
+	}
+	const menus = [...document.querySelectorAll<HTMLDetailsElement>('.nav-menu')];
+	for (const menu of menus) {
+		menu.addEventListener('toggle', () => {
+			if (!menu.open) return;
+			document.querySelectorAll<HTMLDetailsElement>('.nav-menu[open], .language-picker[open], .theme-picker[open]').forEach(other => { if (other !== menu) other.open = false; });
+		});
+		menu.addEventListener('keydown', event => {
+			if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary')?.focus(); }
+		});
+		menu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { menu.open = false; }));
+	}
+	if (menus.length) document.addEventListener('click', event => { for (const menu of menus) if (!menu.contains(event.target as Node)) menu.open = false; });
+}
+
 export function initLanguagePickers() {
 	for (const picker of document.querySelectorAll<HTMLDetailsElement>('.language-picker')) {
 		document.addEventListener('click', event => { if (!picker.contains(event.target as Node)) picker.open = false; });
 		picker.addEventListener('keydown', event => { if (event.key === 'Escape') { picker.open = false; picker.querySelector('summary')?.focus(); } });
-		picker.addEventListener('toggle', () => { if (picker.open) document.querySelectorAll<HTMLDetailsElement>('.theme-picker[open]').forEach(other => { other.open = false; }); });
+		picker.addEventListener('toggle', () => { if (picker.open) document.querySelectorAll<HTMLDetailsElement>('.theme-picker[open], .nav-menu[open]').forEach(other => { other.open = false; }); });
 	}
 }
 
@@ -49,7 +74,7 @@ export function initThemePickers() {
 		});
 		document.addEventListener('click', event => { if (!picker.contains(event.target as Node)) picker.open = false; });
 		picker.addEventListener('toggle', () => {
-			if (picker.open) document.querySelectorAll<HTMLDetailsElement>('.language-picker[open], .theme-picker[open]').forEach(other => { if (other !== picker) other.open = false; });
+			if (picker.open) document.querySelectorAll<HTMLDetailsElement>('.language-picker[open], .theme-picker[open], .nav-menu[open]').forEach(other => { if (other !== picker) other.open = false; });
 		});
 		picker.addEventListener('keydown', event => {
 			if (event.key === 'Escape') { picker.open = false; summary.focus(); return; }

@@ -1,5 +1,4 @@
-import { LanguageSwitcher } from '@/components/site/LanguageSwitcher';
-import { ThemeSwitcher } from '@/components/site/ThemeSwitcher';
+import { SiteHeader } from '@/components/site/SiteHeader';
 import { getGames } from '@/site/data/games';
 import PRIVACY from '@/site/data/privacy-translations.json';
 import WEB_POLICY from '@/site/i18n/web-privacy.json';
@@ -12,7 +11,7 @@ export function PrivacyDirectory({ lang }: { lang: Locale }) {
 	const webPolicyTitle = ((WEB_POLICY as unknown as Record<string, { title: string }>)[lang] ?? WEB_POLICY.en).title;
 	return (
 		<>
-			<header className="site-header"><div className="header-inner"><a href={localizedPath(lang)} className="studio-brand"><span className="brand-symbol" aria-hidden="true">m<span>✦</span></span><span>MILAAN<span className="brand-subtitle">GAMES STUDIO</span></span></a><div className="header-actions"><LanguageSwitcher currentLang={lang} path="/policies/" /><ThemeSwitcher currentLang={lang} /></div></div></header>
+			<SiteHeader lang={lang} path="/policies/" />
 			<main id="main-content" tabIndex={-1} className="mx-auto max-w-4xl px-5 sm:px-8 py-12 sm:py-20">
 				<a href={localizedPath(lang)} className="inline-flex py-2 text-sm text-slate-400 hover:text-amber-400">← {t.back}</a>
 				<div className="mt-8 mb-10"><span className="section-kicker">MILAAN GAMES</span><h1 className="section-title">{t.title}</h1><p className="section-description">{t.description}</p><p className="mt-3 text-xs leading-relaxed text-slate-400">{t.note}</p></div>

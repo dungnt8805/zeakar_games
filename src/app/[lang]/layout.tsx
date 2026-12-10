@@ -6,6 +6,7 @@ import { THEME_SCRIPT } from '@/site/client/theme-script';
 import { EXTRA_LOCALES, HTML_LANG, LOCALES, chromeText, type ChromeLocale } from '@/site/i18n/ui';
 import { SITE } from '@/site/seo';
 import '@/site/styles/global.css';
+import '@/site/styles/header.css';
 import '@/site/styles/player-account.css';
 import '@/site/styles/analytics.css';
 import '@/site/styles/ad-slot.css';
