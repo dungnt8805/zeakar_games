@@ -2,7 +2,18 @@ import type { Block } from '../blocks';
 
 // The reads the pages need, implemented for D1 (store/d1.ts) and Postgres (store/pg.ts). See lib/store/index.ts.
 
-export type Field = { key: string; kind: string; to?: string; of?: Field[]; unit?: string; scale?: number; format?: 'date'; hidden?: boolean };
+export type Field = {
+	key: string;
+	kind: string;
+	to?: string;
+	of?: Field[];
+	unit?: string;
+	scale?: number;
+	format?: 'date' | 'year';
+	hidden?: boolean;
+	/** On a `terms` field: a text field whose ';'-separated parts annotate each value, in order (docs/DATA.md). */
+	notes?: string;
+};
 export type TypeSchema = {
 	type: string;
 	path: string;

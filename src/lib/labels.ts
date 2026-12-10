@@ -14,7 +14,7 @@ export const termLabel = (terms: Terms, path: string, value: string) => terms[`v
 const locale = (lang: string) => ({ 'zh-hant': 'zh-Hant', zh: 'zh-Hans', 'es-mx': 'es-MX', 'pt-br': 'pt-BR' })[lang] ?? lang;
 
 /**
- * A number, money amount or YYYYMMDD date in the reader's language. Currencies are translated through `u.<unit>`;
+ * A number, money amount, year or YYYYMMDD date in the reader's language. Currencies are translated through `u.<unit>`;
  * a money field without a fixed unit takes each entity's own currency from its `<key>_currency` term.
  */
 export function formatNumber(value: number, field: Field, lang: string, terms: Terms, unit = field.unit) {
@@ -22,6 +22,7 @@ export function formatNumber(value: number, field: Field, lang: string, terms: T
 		const d = new Date(Date.UTC(Math.floor(value / 10000), (Math.floor(value / 100) % 100) - 1, value % 100));
 		return d.toLocaleDateString(locale(lang), { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 	}
+	if (field.format === 'year') return String(value);
 	const n = value.toLocaleString(locale(lang));
 	if (!unit) return n;
 	if (unit === '$') return `$${n}`;

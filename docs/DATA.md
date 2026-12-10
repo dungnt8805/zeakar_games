@@ -86,6 +86,9 @@ Field `kind`s:
 Optional field flags:
 
 - `"format": "date"` on a `number` holding `YYYYMMDD`. The app formats it per language.
+- `"format": "year"` on a `number` holding a year: shown without digit grouping ("2018", not "2,018").
+- `"notes": "<text field>"` on a `terms` field: that text field's `;`-separated parts annotate the values in order
+  (e.g. a character's status per ending). When the counts don't match in a language, the text shows on its own.
 - `"hidden": true` for a value kept for sorting, grouping or widgets but not shown in the facts box (e.g.
   `birthday_month`, `hub_group`, `widget_at`).
 

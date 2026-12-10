@@ -13,7 +13,8 @@ export function Card({ card, ctx }: { card: CardData; ctx: RenderCtx }) {
 		.filter(Boolean);
 	const image = mediaUrl(card.image);
 	return (
-		<Link className="card" href={refPath(ctx.meta, ctx.lang, `${card.type}/${card.slug}`)}>
+		// Category types (schema.lists) use white pictograms, styled as icon tiles (wiki.css .card--icon).
+		<Link className={schema?.lists ? 'card card--icon' : 'card'} href={refPath(ctx.meta, ctx.lang, `${card.type}/${card.slug}`)}>
 			{/* eslint-disable-next-line @next/next/no-img-element -- media is served pre-sized from R2 */}
 			{image ? <img src={image} alt="" loading="lazy" /> : <span className="card-noimg" />}
 			<span className="card-body">

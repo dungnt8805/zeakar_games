@@ -7,7 +7,7 @@ import { SiteHeader } from '@/components/site/SiteHeader';
 import { WikiSidebar } from '@/components/wiki/WikiSidebar';
 import { siteLang, type ChromeLocale, type Locale } from '@/site/i18n/ui';
 import { LiveWidget } from '@/components/pp/LiveWidget';
-import { Attrs, attrRefs, fieldValueText } from '@/components/Attrs';
+import { AttrSections, AttrStats, Attrs, attrRefs, fieldValueText } from '@/components/Attrs';
 import { Blocks, type RenderCtx } from '@/components/Blocks';
 import { CardGrid } from '@/components/Card';
 import { HubGrid, type HubFilter, type HubItem } from '@/components/HubGrid';
@@ -206,14 +206,21 @@ async function EntityPage({ data, entity }: { data: Data; entity: Entity }) {
 			{isHome ? null : <Crumbs meta={meta} lang={lang} terms={terms} trail={trail} />}
 			{entity.lang !== lang ? <p className="fallback">{t.english}</p> : null}
 			<header className="entity-head">
-				{/* eslint-disable-next-line @next/next/no-img-element -- media is served pre-sized from R2 */}
-				{image && !isPage && !schema.lists ? <img className="entity-img" src={image} alt={entity.text.name} /> : null}
-				<div>
+				{image && !isPage && !schema.lists ? (
+					<div className="entity-side">
+						{/* eslint-disable-next-line @next/next/no-img-element -- media is served pre-sized from R2 */}
+						<img className="entity-img" src={image} alt={entity.text.name} />
+						<AttrStats type={entity.type} attrs={entity.attrs} fields={entity.text.fields} ctx={ctx} />
+					</div>
+				) : null}
+				<div className="entity-intro">
 					<h1>{entity.text.fields.h1 ?? entity.text.name}</h1>
 					{entity.text.summary ? <p className="summary">{entity.text.summary}</p> : null}
 					<Attrs type={entity.type} attrs={entity.attrs} fields={entity.text.fields} ctx={ctx} />
+					{image && !isPage && !schema.lists ? null : <AttrStats type={entity.type} attrs={entity.attrs} fields={entity.text.fields} ctx={ctx} />}
 				</div>
 			</header>
+			<AttrSections type={entity.type} attrs={entity.attrs} fields={entity.text.fields} ctx={ctx} />
 			{widget ? (
 				<>
 					<div className="prose"><Blocks blocks={entity.text.body.slice(0, widgetAt)} ctx={ctx} /></div>
