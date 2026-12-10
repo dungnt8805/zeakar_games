@@ -107,7 +107,7 @@ export default async function Page({ params }: Props) {
 	return (
 		<>
 			<SiteHeader lang={lang as ChromeLocale} path={path} locales={langs} wiki={{ name: meta.name, href: wikiPath(lang, meta.id, ''), sections: ui(lang).sections, search: ui(lang).searchWiki }} />
-			<div className="wiki" data-wiki={meta.id}>
+			<div className="wiki" data-wiki={meta.id} data-cards={meta.home.cards ?? 'cutout'}>
 				<div className="wiki-shell">
 					<WikiSidebar
 						meta={meta} lang={lang} terms={terms} active={section} exact={exact} sections={sections}

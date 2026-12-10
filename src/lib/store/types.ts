@@ -22,9 +22,11 @@ export type TypeSchema = {
 	sort?: string;
 	group?: string;
 	lists?: { type: string; field: string };
+	/** Category pictures are white pictograms, shown on a dark tile. */
+	icons?: boolean;
 	fields: Field[];
 };
-export type WikiMeta = { id: string; name: string; langs: string[]; home: { featured?: string[] }; types: Record<string, TypeSchema> };
+export type WikiMeta = { id: string; name: string; langs: string[]; home: { featured?: string[]; cards?: 'photo' | 'cutout' }; types: Record<string, TypeSchema> };
 export type Text = { name: string; title: string; description: string | null; summary: string | null; fields: Record<string, string>; body: Block[] };
 export type Card = { type: string; slug: string; image: string | null; sort: number; attrs: Record<string, unknown>; name: string };
 export type Entity = { type: string; slug: string; image: string | null; attrs: Record<string, unknown>; text: Text; lang: string; langs: string[] };

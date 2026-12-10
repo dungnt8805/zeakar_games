@@ -45,7 +45,7 @@ Write all JSON with 2-space indent, UTF-8 (`ensure_ascii=False`), and keys in a 
   "id": "gta6",
   "name": "GTA 6 Wiki",
   "langs": ["en", "de", …, "vi", "th"],
-  "home": { "featured": ["missions", "animals", "weapons", "vehicles"] },   // hub sections shown on home, in order
+  "home": { "featured": ["missions", "animals", "weapons", "vehicles"], "cards": "photo" },   // hub sections shown on home, in order; "cards": "photo" crops card pictures to 16:9 (screenshots) instead of fitting them (cut-out art, the default)
   "types": {
     "animals": {
       "path": "animals",
@@ -94,7 +94,8 @@ Optional field flags:
 
 A text field with key `h1` is the page heading when it differs from `name`, and it is never shown as a fact.
 
-**Category types.** A type with `"lists": { "type": "furniture", "field": "category" }` is a category whose pages
+**Category types.** Add `"icons": true` when a category's pictures are white pictograms, so its tiles get a dark
+background. A type with `"lists": { "type": "furniture", "field": "category" }` is a category whose pages
 list the entities of `type` whose `field` refs them. Its `path` may equal the listed type's path (`furniture`).
 URLs then resolve by slug, and the hub URL belongs to the type without `lists`.
 
