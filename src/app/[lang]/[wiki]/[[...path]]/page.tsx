@@ -13,8 +13,8 @@ import { CardGrid } from '@/components/Card';
 import { HubGrid, type HubFilter, type HubItem } from '@/components/HubGrid';
 import { cardRefs } from '@/lib/blocks';
 import { fieldLabel, termLabel, typeLabel } from '@/lib/labels';
-import { DEFAULT_LANG, HTML_LANG, LANGS, WIKIS, mediaUrl, refPath, wikiPath } from '@/lib/paths';
-import { LANGUAGE_NAMES, ui } from '@/lib/ui';
+import { DEFAULT_LANG, HTML_LANG, WIKIS, mediaUrl, refPath, wikiPath } from '@/lib/paths';
+import { ui } from '@/lib/ui';
 import {
 	getBacklinks, getCards, getEntity, getHub, getListed, getNav, getRelated, getTerms, getWiki, resolvePath,
 	type Card, type Entity, type WikiMeta,
@@ -176,7 +176,6 @@ async function Hub({ data }: { data: Data }) {
 			<div className="prose"><Blocks blocks={hub.text.intro} ctx={ctx} /></div>
 			{categories.map((c, i) => c && <CardGrid key={categoryTypes[i]} cards={sortCards(c.cards, meta.types[categoryTypes[i]].sort)} ctx={ctx} />)}
 			<Listing data={data} type={type} cards={hub.cards} />
-			<Langs meta={meta} rel={data.rel} lang={lang} langs={hub.langs} />
 		</article>
 	);
 }
@@ -249,7 +248,6 @@ async function EntityPage({ data, entity }: { data: Data; entity: Entity }) {
 					<Link className="all" href={refPath(meta, lang, `${entity.type}/`)}>{t.all} ›</Link>
 				</section>
 			) : null}
-			<Langs meta={meta} rel={data.rel} lang={lang} langs={entity.langs} />
 		</article>
 	);
 }
@@ -265,16 +263,6 @@ function Crumbs({ meta, lang, terms, trail }: { meta: WikiMeta; lang: string; te
 		<nav className="crumbs" aria-label="Breadcrumb">
 			<Link href={wikiPath(lang, meta.id, '')}>{meta.name}</Link>
 			{trail.map(type => <span key={type}> / <Link href={refPath(meta, lang, `${type}/`)}>{typeLabel(terms, type)}</Link></span>)}
-		</nav>
-	);
-}
-
-function Langs({ meta, rel, lang, langs }: { meta: WikiMeta; rel: string; lang: string; langs: string[] }) {
-	return (
-		<nav className="langs" aria-label={ui(lang).language}>
-			{meta.langs.filter(l => LANGS.includes(l) && langs.includes(l)).map(l => (
-				l === lang ? <strong key={l}>{LANGUAGE_NAMES[l]}</strong> : <Link key={l} href={wikiPath(l, meta.id, rel)} hrefLang={l}>{LANGUAGE_NAMES[l]}</Link>
-			))}
 		</nav>
 	);
 }
