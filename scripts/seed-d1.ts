@@ -62,9 +62,11 @@ function desiredRows(wiki: string): Record<string, Row[]> {
 	const known = new Set<string>();
 	const entities: [string, { slug: string; image?: string | null; sort?: number; attrs?: Record<string, unknown> }][] = [];
 	for (const [type, schema] of Object.entries(types)) {
-		rows.entity_types.push({ wiki, type, path: schema.path, schema: json(schema) });
 		const path = join(dir, 'entities', fileOf(type));
-		for (const e of existsSync(path) ? read(path) : []) {
+		const list = existsSync(path) ? read(path) : [];
+		// The entity count rides along in the schema, so pages never count rows (the sidebar shows it on every page).
+		rows.entity_types.push({ wiki, type, path: schema.path, schema: json({ ...schema, count: list.length }) });
+		for (const e of list) {
 			rows.entities.push({ wiki, type, slug: e.slug, image: e.image ?? null, sort: e.sort ?? 0, attrs: json(e.attrs ?? {}) });
 			known.add(`${type}/${e.slug}`);
 			entities.push([type, e]);

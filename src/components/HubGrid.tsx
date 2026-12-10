@@ -48,7 +48,7 @@ export function HubGrid({ items, filters, groups, text }: Props) {
 					{s.label ? <h2>{s.label}</h2> : null}
 					<div className="cards">
 						{s.items.map(it => (
-							<Link key={it.href} className="card" href={it.href}>
+							<Link prefetch={false} key={it.href} className="card" href={it.href}>
 								{/* eslint-disable-next-line @next/next/no-img-element -- media is served pre-sized from R2 */}
 								{it.image ? <img src={it.image} alt="" loading="lazy" /> : <span className="card-noimg" />}
 								<span className="card-body">

@@ -230,9 +230,9 @@ async function EntityPage({ data, entity }: { data: Data; entity: Entity }) {
 			{listed ? <Listing data={data} type={schema.lists!.type} cards={listed} /> : null}
 			{featuredHubs.map((hub, i) => hub && (
 				<section key={featured[i]} className="more">
-					<h2><Link href={refPath(meta, lang, `${featured[i]}/`)}>{hub.text.name}</Link></h2>
+					<h2><Link prefetch={false} href={refPath(meta, lang, `${featured[i]}/`)}>{hub.text.name}</Link></h2>
 					<CardGrid cards={sortCards(hub.cards, meta.types[featured[i]].sort).slice(0, 8)} ctx={ctx} />
-					<Link className="all" href={refPath(meta, lang, `${featured[i]}/`)}>{t.all} ({hub.cards.length}) ›</Link>
+					<Link prefetch={false} className="all" href={refPath(meta, lang, `${featured[i]}/`)}>{t.all} ({hub.cards.length}) ›</Link>
 				</section>
 			))}
 			{backlinks.map(g => (
@@ -245,7 +245,7 @@ async function EntityPage({ data, entity }: { data: Data; entity: Entity }) {
 				<section className="more">
 					<h2>{t.more.replace('{x}', typeLabel(terms, entity.type))}</h2>
 					<CardGrid cards={related} ctx={ctx} />
-					<Link className="all" href={refPath(meta, lang, `${entity.type}/`)}>{t.all} ›</Link>
+					<Link prefetch={false} className="all" href={refPath(meta, lang, `${entity.type}/`)}>{t.all} ›</Link>
 				</section>
 			) : null}
 		</article>
@@ -261,8 +261,8 @@ function sortCards<T extends { name: string; sort: number; attrs: Record<string,
 function Crumbs({ meta, lang, terms, trail }: { meta: WikiMeta; lang: string; terms: Record<string, string>; trail: string[] }) {
 	return (
 		<nav className="crumbs" aria-label="Breadcrumb">
-			<Link href={wikiPath(lang, meta.id, '')}>{meta.name}</Link>
-			{trail.map(type => <span key={type}> / <Link href={refPath(meta, lang, `${type}/`)}>{typeLabel(terms, type)}</Link></span>)}
+			<Link prefetch={false} href={wikiPath(lang, meta.id, '')}>{meta.name}</Link>
+			{trail.map(type => <span key={type}> / <Link prefetch={false} href={refPath(meta, lang, `${type}/`)}>{typeLabel(terms, type)}</Link></span>)}
 		</nav>
 	);
 }

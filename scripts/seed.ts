@@ -39,7 +39,10 @@ for (const wiki of wikis) {
 
 		await tx`delete from entity_types where wiki = ${wiki} and type <> all(${Object.keys(types)})`;
 		for (const [type, schema] of Object.entries(types)) {
-			await tx`insert into entity_types ${tx({ wiki, type, path: schema.path, schema: tx.json(schema as never) })}
+			// The entity count rides along in the schema, so pages never count rows.
+			const entitiesPath = join(dir, 'entities', fileOf(type));
+			const count = existsSync(entitiesPath) ? read(entitiesPath).length : 0;
+			await tx`insert into entity_types ${tx({ wiki, type, path: schema.path, schema: tx.json({ ...schema, count } as never) })}
 				on conflict (wiki, type) do update set path = excluded.path, schema = excluded.schema`;
 		}
 

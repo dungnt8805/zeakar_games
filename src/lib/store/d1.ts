@@ -105,10 +105,11 @@ export const d1Store: Store = {
 		const shared = key && first !== undefined && first !== null
 			? `EXISTS (SELECT 1 FROM json_each(e.attrs, '$.' || ?) WHERE json_each.value = ?) DESC,`
 			: '';
-		const params = shared ? [lang, wiki, type, slug, key, first, limit] : [lang, wiki, type, slug, limit];
-		const rows = await all(`SELECT ${CARD('e')} FROM entities e WHERE e.wiki = ? AND e.type = ? AND e.slug <> ?
+		const params = shared ? [wiki, type, slug, key, first, limit] : [wiki, type, slug, limit];
+		// Choose the slugs first: names (two lookups per card) are then read for these few cards only.
+		const picked = await all(`SELECT e.slug FROM entities e WHERE e.wiki = ? AND e.type = ? AND e.slug <> ?
 			ORDER BY ${shared} e.sort, e.slug LIMIT ?`, ...params);
-		return rows.map(card);
+		return d1Store.getCards(wiki, lang, picked.map(r => `${type}/${r.slug}`));
 	},
 
 	async getListed(wiki, type, field, target, lang) {
@@ -121,9 +122,10 @@ export const d1Store: Store = {
 	},
 
 	async getNav(wiki, lang) {
-		const counts = await all(`SELECT type, count(*) AS n FROM entities WHERE wiki = ? GROUP BY type`, wiki);
+		// Entity counts are written into each type's schema by the seed (scripts/seed-d1.ts), so this reads ~20 rows.
+		const counts = await all(`SELECT type, json_extract(schema, '$.count') AS n FROM entity_types WHERE wiki = ?`, wiki);
 		const pages = await all(`SELECT ${CARD('e')} FROM entities e WHERE e.wiki = ? AND e.type = 'page' ORDER BY e.sort, e.slug`, lang, wiki);
-		return { counts: Object.fromEntries(counts.map(r => [r.type as string, Number(r.n)])), pages: pages.map(card) };
+		return { counts: Object.fromEntries(counts.filter(r => r.n !== null).map(r => [r.type as string, Number(r.n)])), pages: pages.map(card) };
 	},
 
 	async getIndex(wiki, lang) {

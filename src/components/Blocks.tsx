@@ -11,7 +11,7 @@ export type RenderCtx = { meta: WikiMeta; lang: string; terms: Record<string, st
 export function Inlines({ c, ctx }: { c: Inline[]; ctx: RenderCtx }): ReactNode {
 	return c.map((n, i) => {
 		if (typeof n === 'string') return n;
-		if ('ref' in n) return <Link key={i} href={refPath(ctx.meta, ctx.lang, n.ref)}><Inlines c={n.c} ctx={ctx} /></Link>;
+		if ('ref' in n) return <Link prefetch={false} key={i} href={refPath(ctx.meta, ctx.lang, n.ref)}><Inlines c={n.c} ctx={ctx} /></Link>;
 		if ('href' in n) return <a key={i} href={n.href} rel="noopener nofollow" target="_blank"><Inlines c={n.c} ctx={ctx} /></a>;
 		if ('b' in n) return <strong key={i}><Inlines c={n.b} ctx={ctx} /></strong>;
 		return <em key={i}><Inlines c={n.i} ctx={ctx} /></em>;

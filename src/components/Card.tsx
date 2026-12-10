@@ -14,7 +14,7 @@ export function Card({ card, ctx }: { card: CardData; ctx: RenderCtx }) {
 	const image = mediaUrl(card.image);
 	return (
 		// Category types whose pictures are white pictograms (schema.icons) get a dark tile (wiki.css .card--icon).
-		<Link className={schema?.icons ? 'card card--icon' : 'card'} href={refPath(ctx.meta, ctx.lang, `${card.type}/${card.slug}`)}>
+		<Link prefetch={false} className={schema?.icons ? 'card card--icon' : 'card'} href={refPath(ctx.meta, ctx.lang, `${card.type}/${card.slug}`)}>
 			{/* eslint-disable-next-line @next/next/no-img-element -- media is served pre-sized from R2 */}
 			{image ? <img src={image} alt="" loading="lazy" /> : <span className="card-noimg" />}
 			<span className="card-body">

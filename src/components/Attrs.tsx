@@ -43,7 +43,7 @@ function RefChip({ refKey, ctx }: { refKey: string; ctx: RenderCtx }) {
 	if (!card) return null;
 	const image = mediaUrl(card.image);
 	return (
-		<Link className={ctx.meta.types[card.type]?.icons ? 'ref-chip ref-chip--icon' : 'ref-chip'} href={refPath(ctx.meta, ctx.lang, refKey)}>
+		<Link prefetch={false} className={ctx.meta.types[card.type]?.icons ? 'ref-chip ref-chip--icon' : 'ref-chip'} href={refPath(ctx.meta, ctx.lang, refKey)}>
 			{/* eslint-disable-next-line @next/next/no-img-element -- media is served pre-sized from R2 */}
 			{image ? <img src={image} alt="" loading="lazy" /> : null}
 			<span>{card.name}</span>

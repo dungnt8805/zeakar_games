@@ -107,7 +107,8 @@ export const pgStore: Store = {
 
 	async getNav(wiki, lang) {
 		const db = sql();
-		const counts = await db<{ type: string; n: number }[]>`select type, count(*)::int as n from entities where wiki = ${wiki} group by type`;
+		// Entity counts are written into each type's schema by the seed (scripts/seed.ts).
+		const counts = await db<{ type: string; n: number }[]>`select type, (schema->>'count')::int as n from entity_types where wiki = ${wiki} and schema ? 'count'`;
 		const pages = await db<Card[]>`select ${CARD(db, lang)} from entities e where e.wiki = ${wiki} and e.type = 'page' order by e.sort, e.slug`;
 		return { counts: Object.fromEntries(counts.map(r => [r.type, r.n])), pages: [...pages] };
 	},
