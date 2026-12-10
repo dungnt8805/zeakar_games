@@ -120,6 +120,22 @@ export const d1Store: Store = {
 		return rows.map(card);
 	},
 
+	async getNav(wiki, lang) {
+		const counts = await all(`SELECT type, count(*) AS n FROM entities WHERE wiki = ? GROUP BY type`, wiki);
+		const pages = await all(`SELECT ${CARD('e')} FROM entities e WHERE e.wiki = ? AND e.type = 'page' ORDER BY e.sort, e.slug`, lang, wiki);
+		return { counts: Object.fromEntries(counts.map(r => [r.type as string, Number(r.n)])), pages: pages.map(card) };
+	},
+
+	async getIndex(wiki, lang) {
+		const rows = await all(`SELECT type, slug, lang, name FROM entity_texts WHERE wiki = ? AND lang IN ('en', ?)`, wiki, lang);
+		const byKey = new Map<string, { type: string; slug: string; name: string }>();
+		for (const r of rows) {
+			const key = `${r.type}/${r.slug}`;
+			if (r.lang === lang || !byKey.has(key)) byKey.set(key, { type: r.type as string, slug: r.slug as string, name: r.name as string });
+		}
+		return [...byKey.values()];
+	},
+
 	async getUrls(wiki) {
 		const entities = await all(`SELECT type, slug, json_group_array(lang) AS langs FROM entity_texts WHERE wiki = ? GROUP BY type, slug`, wiki);
 		const hubs = await all(`SELECT type, json_group_array(lang) AS langs FROM type_texts WHERE wiki = ? GROUP BY type`, wiki);

@@ -20,6 +20,8 @@ export type Entity = { type: string; slug: string; image: string | null; attrs: 
 export type TypeText = { name: string; title: string; description: string | null; h1: string | null; intro: Block[] };
 export type Hub = { text: TypeText; lang: string; langs: string[]; cards: Card[] };
 export type Backlinks = { type: string; field: string; cards: Card[] }[];
+export type Nav = { counts: Record<string, number>; pages: Card[] };
+export type IndexEntry = { type: string; slug: string; name: string };
 export type Urls = { entities: { type: string; slug: string; langs: string[] }[]; hubs: { type: string; langs: string[] }[] };
 
 export interface Store {
@@ -39,6 +41,10 @@ export interface Store {
 	getListed(wiki: string, type: string, field: string, target: string, lang: string): Promise<Card[]>;
 	/** Every entity and hub with the languages it has text in, for the sitemaps. */
 	getUrls(wiki: string): Promise<Urls>;
+	/** What the wiki sidebar lists: entity counts per type, and the standalone pages with their names. */
+	getNav(wiki: string, lang: string): Promise<Nav>;
+	/** Every entity's name in `lang` (English when missing), for the sidebar search. */
+	getIndex(wiki: string, lang: string): Promise<IndexEntry[]>;
 }
 
 /** Turns the type rows of a wiki into its meta object. */

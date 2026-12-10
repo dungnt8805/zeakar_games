@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SiteFooter } from '@/components/site/SiteFooter';
 import { SiteHeader } from '@/components/site/SiteHeader';
-import type { ChromeLocale, Locale } from '@/site/i18n/ui';
+import { WikiSidebar } from '@/components/wiki/WikiSidebar';
+import { siteLang, type ChromeLocale, type Locale } from '@/site/i18n/ui';
 import { LiveWidget } from '@/components/pp/LiveWidget';
 import { Attrs, attrRefs, fieldValueText } from '@/components/Attrs';
 import { Blocks, type RenderCtx } from '@/components/Blocks';
@@ -11,10 +12,10 @@ import { CardGrid } from '@/components/Card';
 import { HubGrid, type HubFilter, type HubItem } from '@/components/HubGrid';
 import { cardRefs } from '@/lib/blocks';
 import { fieldLabel, termLabel, typeLabel } from '@/lib/labels';
-import { DEFAULT_LANG, HTML_LANG, LANGS, mediaUrl, refPath, wikiPath } from '@/lib/paths';
+import { DEFAULT_LANG, HTML_LANG, LANGS, WIKIS, mediaUrl, refPath, wikiPath } from '@/lib/paths';
 import { LANGUAGE_NAMES, ui } from '@/lib/ui';
 import {
-	getBacklinks, getCards, getEntity, getHub, getListed, getRelated, getTerms, getWiki, resolvePath,
+	getBacklinks, getCards, getEntity, getHub, getListed, getNav, getRelated, getTerms, getWiki, resolvePath,
 	type Card, type Entity, type WikiMeta,
 } from '@/lib/wiki';
 
@@ -83,20 +84,41 @@ export default async function Page({ params }: Props) {
 	const { meta, lang, rel, terms } = data;
 	const langs = meta.langs.filter(l => (data.entity?.langs ?? data.hub!.langs).includes(l)) as ChromeLocale[];
 	const path = `/${meta.id}/${rel ? `${rel}/` : ''}`;
-	const nav = Object.values(meta.types).filter(t => t.path && !t.path.includes('/') && !t.lists);
+	// Top-level sections: types with their own hub; sub-types (vehicles/compare) and categories belong to one of them.
+	// The home page's featured sections lead, in their order; the rest follow by name.
+	const featured = meta.home.featured ?? [];
+	const rank = (type: string) => (featured.includes(type) ? featured.indexOf(type) : featured.length);
+	const sections = Object.values(meta.types)
+		.filter(t => t.path && !t.path.includes('/') && !t.lists)
+		.sort((a, b) => rank(a.type) - rank(b.type) || typeLabel(terms, a.type).localeCompare(typeLabel(terms, b.type), lang));
+	const type = data.hub ? data.type : data.entity!.type;
+	const section = type === 'page'
+		? (data.entity!.slug === 'home' ? 'home' : `page/${data.entity!.slug}`)
+		: (meta.types[type]?.lists?.type ?? sections.find(s => type === s.type || meta.types[type]?.path.startsWith(`${s.path}/`))?.type ?? type);
+	const exact = type === 'page' || (!!data.hub && !meta.types[type]?.lists && section === type);
+	const otherId = WIKIS.find(w => w !== meta.id);
+	const [nav, home, other] = await Promise.all([
+		getNav(meta.id, lang),
+		getEntity(meta.id, 'page', 'home', 'en'),
+		otherId ? getWiki(otherId) : null,
+	]);
+	const otherLang = other?.langs.includes(lang) ? lang : DEFAULT_LANG;
 	return (
 		<>
-			<SiteHeader lang={lang as ChromeLocale} path={path} locales={langs} />
+			<SiteHeader lang={lang as ChromeLocale} path={path} locales={langs} wiki={{ name: meta.name, href: wikiPath(lang, meta.id, ''), sections: ui(lang).sections }} />
 			<div className="wiki" data-wiki={meta.id}>
-				<nav className="wiki-head" aria-label={meta.name}>
-					<div className="wrap">
-						<a className="wiki-name" href={wikiPath(lang, meta.id, '')}>{meta.name}</a>
-						<div>{nav.map(t => <a key={t.type} href={wikiPath(lang, meta.id, t.path)}>{typeLabel(terms, t.type)}</a>)}</div>
-					</div>
-				</nav>
-				<main className="wrap" id="main-content" tabIndex={-1}>
-					{data.hub ? <Hub data={data} /> : <EntityPage data={data} entity={data.entity!} />}
-				</main>
+				<div className="wiki-shell">
+					<WikiSidebar
+						meta={meta} lang={lang} terms={terms} active={section} exact={exact} sections={sections}
+						counts={nav.counts} pages={nav.pages.filter(p => p.slug !== 'home')}
+						image={WIKI_IMAGE[meta.id] ?? home?.image ?? null}
+						other={other ? { name: other.name, href: wikiPath(otherLang, other.id, '') } : null}
+						studioHref={siteLang(lang as ChromeLocale) === 'en' ? '/' : `/${siteLang(lang as ChromeLocale)}/`}
+					/>
+					<main className="wiki-main" id="main-content" tabIndex={-1}>
+						{data.hub ? <Hub data={data} /> : <EntityPage data={data} entity={data.entity!} />}
+					</main>
+				</div>
 			</div>
 			<SiteFooter lang={lang as ChromeLocale} path={path} />
 		</>

@@ -105,6 +105,20 @@ export const pgStore: Store = {
 		return [...rows];
 	},
 
+	async getNav(wiki, lang) {
+		const db = sql();
+		const counts = await db<{ type: string; n: number }[]>`select type, count(*)::int as n from entities where wiki = ${wiki} group by type`;
+		const pages = await db<Card[]>`select ${CARD(db, lang)} from entities e where e.wiki = ${wiki} and e.type = 'page' order by e.sort, e.slug`;
+		return { counts: Object.fromEntries(counts.map(r => [r.type, r.n])), pages: [...pages] };
+	},
+
+	async getIndex(wiki, lang) {
+		const rows = await sql()<{ type: string; slug: string; name: string }[]>`select distinct on (e.id) e.type, e.slug, t.name
+			from entities e join entity_texts t on t.entity_id = e.id
+			where e.wiki = ${wiki} and t.lang in ('en', ${lang}) order by e.id, (t.lang = ${lang}) desc`;
+		return [...rows];
+	},
+
 	async getUrls(wiki) {
 		const db = sql();
 		const entities = await db<{ type: string; slug: string; langs: string[] }[]>`select e.type, e.slug, array_agg(t.lang) as langs

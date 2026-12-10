@@ -21,6 +21,8 @@ export const getHub = call('getHub');
 export const getBacklinks = call('getBacklinks');
 export const getListed = call('getListed');
 export const getUrls = call('getUrls');
+export const getNav = call('getNav');
+export const getIndex = call('getIndex');
 export const getRelated = (wiki: string, type: string, slug: string, key: string | null, value: unknown, lang: string, limit = 12) =>
 	relatedCached(wiki, type, slug, key, value, lang, limit);
 const relatedCached = call('getRelated');
