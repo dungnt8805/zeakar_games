@@ -1,5 +1,6 @@
-// The wiki sidebar (components/wiki/WikiSidebar.tsx): the drawer on narrow screens, and the search box, which loads
-// /wiki-index/<wiki>.<lang>.json the first time it is used and filters it as you type.
+// The wiki sidebar (components/wiki/WikiSidebar.tsx): the drawer on narrow screens, the search box, and the search
+// palette (Cmd/Ctrl+K, "/", or the header's search button). Both searches share /wiki-index/<wiki>.<lang>.json,
+// loaded the first time either is used.
 
 type Entry = { n: string; p: string; t: string };
 
@@ -11,6 +12,33 @@ export function initWikiNav() {
 	if (!nav) return;
 	initDrawer(nav);
 	initSearch(nav);
+	initPalette(nav);
+}
+
+type Indexed = Entry & { key: string };
+let index: Promise<Indexed[]> | null = null;
+const loadIndex = (url: string) => (index ??= fetch(url)
+	.then(res => (res.ok ? res.json() : []))
+	.then((data: Entry[]) => data.map(e => ({ ...e, key: fold(e.n) })))
+	.catch(() => [] as Indexed[]));
+
+/** Entries whose name contains the query, names starting with it first, then shorter names. */
+function search(entries: Indexed[], query: string, limit: number) {
+	const q = fold(query.trim());
+	if (!q) return [];
+	return entries
+		.map(e => ({ e, at: e.key.indexOf(q) }))
+		.filter(h => h.at >= 0)
+		.sort((a, b) => (a.at === 0 ? 0 : 1) - (b.at === 0 ? 0 : 1) || a.e.n.length - b.e.n.length)
+		.slice(0, limit)
+		.map(h => h.e);
+}
+
+function resultLink(e: Entry, id: string) {
+	const link = Object.assign(document.createElement('a'), { href: e.p, id });
+	link.append(Object.assign(document.createElement('span'), { textContent: e.n }));
+	if (e.t) link.append(Object.assign(document.createElement('small'), { textContent: e.t }));
+	return link;
 }
 
 function initDrawer(nav: HTMLElement) {
@@ -58,29 +86,17 @@ function initSearch(nav: HTMLElement) {
 	const list = nav.querySelector<HTMLUListElement>('#wiki-search-results');
 	const empty = nav.querySelector<HTMLElement>('.wiki-search-empty');
 	if (!input || !list || !empty) return;
-	let entries: (Entry & { key: string })[] | null = null;
-	let loading: Promise<void> | null = null;
-	const load = () => (loading ??= fetch(input.dataset.index!)
-		.then(res => (res.ok ? res.json() : []))
-		.then((data: Entry[]) => { entries = data.map(e => ({ ...e, key: fold(e.n) })); })
-		.catch(() => { entries = []; }));
+	let entries: Indexed[] | null = null;
+	const load = () => loadIndex(input.dataset.index!).then(data => { entries = data; });
 
 	const hide = () => { list.hidden = true; empty.hidden = true; input.setAttribute('aria-expanded', 'false'); };
 	const render = () => {
-		const q = fold(input.value.trim());
-		if (!q || !entries) return hide();
-		const hits = entries
-			.map(e => ({ e, at: e.key.indexOf(q) }))
-			.filter(h => h.at >= 0)
-			.sort((a, b) => (a.at === 0 ? 0 : 1) - (b.at === 0 ? 0 : 1) || a.e.n.length - b.e.n.length)
-			.slice(0, 8);
-		list.replaceChildren(...hits.map(({ e }, i) => {
+		if (!input.value.trim() || !entries) return hide();
+		const hits = search(entries, input.value, 8);
+		list.replaceChildren(...hits.map((e, i) => {
 			const item = document.createElement('li');
 			item.setAttribute('role', 'option');
-			const link = Object.assign(document.createElement('a'), { href: e.p, id: `wiki-hit-${i}` });
-			link.append(Object.assign(document.createElement('span'), { textContent: e.n }));
-			if (e.t) link.append(Object.assign(document.createElement('small'), { textContent: e.t }));
-			item.append(link);
+			item.append(resultLink(e, `wiki-hit-${i}`));
 			return item;
 		}));
 		list.hidden = !hits.length;
@@ -103,4 +119,75 @@ function initSearch(nav: HTMLElement) {
 		else if (event.key === 'ArrowUp') { event.preventDefault(); (index <= 0 ? input : links[index - 1]).focus(); }
 	});
 	document.addEventListener('click', event => { if (!nav.querySelector('.wiki-search')!.contains(event.target as Node)) hide(); });
+}
+
+function initPalette(nav: HTMLElement) {
+	const dialog = document.getElementById('wiki-palette') as HTMLDialogElement | null;
+	const input = document.getElementById('wiki-palette-input') as HTMLInputElement | null;
+	const list = document.getElementById('wiki-palette-results') as HTMLUListElement | null;
+	const empty = dialog?.querySelector<HTMLElement>('.wiki-palette-empty');
+	const url = nav.querySelector<HTMLInputElement>('#wiki-search-input')?.dataset.index;
+	if (!dialog || !input || !list || !empty || !url) return;
+	const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+	document.querySelectorAll<HTMLElement>('[data-shortcut]').forEach(el => { el.textContent = mac ? '⌘K' : 'Ctrl K'; });
+
+	let hits: Entry[] = [];
+	let active = 0;
+	let opener: HTMLElement | null = null;
+	const select = (i: number) => {
+		active = Math.max(0, Math.min(i, hits.length - 1));
+		list.querySelectorAll('a').forEach((a, j) => a.setAttribute('aria-selected', String(j === active)));
+		const current = list.querySelectorAll('a')[active];
+		if (current) { input.setAttribute('aria-activedescendant', current.id); current.scrollIntoView({ block: 'nearest' }); }
+		else input.removeAttribute('aria-activedescendant');
+	};
+	const render = async () => {
+		const query = input.value;
+		const entries = await loadIndex(url);
+		if (query !== input.value) return; // a newer keystroke is already rendering
+		hits = search(entries, query, 12);
+		list.replaceChildren(...hits.map((e, i) => {
+			const item = document.createElement('li');
+			item.setAttribute('role', 'presentation');
+			const link = resultLink(e, `wiki-palette-hit-${i}`);
+			link.setAttribute('role', 'option');
+			link.addEventListener('mousemove', () => { if (active !== i) select(i); });
+			item.append(link);
+			return item;
+		}));
+		empty.hidden = !query.trim() || hits.length > 0;
+		input.setAttribute('aria-expanded', String(hits.length > 0));
+		select(0);
+	};
+	const open = () => {
+		if (dialog.open) return;
+		opener = document.activeElement as HTMLElement | null;
+		dialog.showModal();
+		input.select();
+		void loadIndex(url);
+		if (input.value) void render();
+	};
+	const close = () => { if (dialog.open) dialog.close(); };
+	dialog.addEventListener('close', () => opener?.focus?.());
+
+	document.addEventListener('keydown', event => {
+		const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
+		if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+			event.preventDefault();
+			if (dialog.open) close(); else open();
+		} else if (event.key === '/' && !typing && !dialog.open) {
+			event.preventDefault();
+			open();
+		}
+	});
+	document.querySelectorAll<HTMLElement>('[data-wiki-palette-open]').forEach(el => el.addEventListener('click', open));
+	dialog.querySelectorAll<HTMLElement>('[data-wiki-palette-close]').forEach(el => el.addEventListener('click', close));
+	// A click on the dimmed backdrop (the dialog element itself, outside its content) closes it.
+	dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
+	input.addEventListener('input', () => void render());
+	input.addEventListener('keydown', event => {
+		if (event.key === 'ArrowDown') { event.preventDefault(); select(active + 1); }
+		else if (event.key === 'ArrowUp') { event.preventDefault(); select(active - 1); }
+		else if (event.key === 'Enter' && hits[active]) { event.preventDefault(); location.href = hits[active].p; }
+	});
 }

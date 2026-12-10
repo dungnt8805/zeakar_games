@@ -6,7 +6,7 @@ import { ThemeSwitcher } from './ThemeSwitcher';
 /** On wiki pages the header shrinks to the studio mark, the wiki's name and the account/language/theme controls;
  * the wiki's own navigation is its sidebar (components/wiki/WikiSidebar.tsx), opened by the sections button on
  * narrow screens. */
-export type WikiHeader = { name: string; href: string; sections: string };
+export type WikiHeader = { name: string; href: string; sections: string; search: string };
 
 /**
  * The site header (Navbar.astro). path: the page's path without its language prefix; locales: languages the
@@ -27,6 +27,9 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 						<a href={wiki.href} className="wiki-crumb-name">{wiki.name}</a>
 					</div>
 					<div className="header-actions">
+						<button type="button" className="wiki-search-open" data-wiki-palette-open aria-haspopup="dialog" aria-label={wiki.search}>
+							<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+						</button>
 						<PlayerAccount lang={lang} />
 						<LanguageSwitcher currentLang={lang} path={path} locales={locales} />
 						<ThemeSwitcher currentLang={lang} />

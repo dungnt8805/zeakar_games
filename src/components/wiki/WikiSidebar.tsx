@@ -58,6 +58,7 @@ export function WikiSidebar({ meta, lang, terms, active, exact, sections, counts
 						data-index={`/wiki-index/${meta.id}.${lang}.json`} data-lang={lang}
 						role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wiki-search-results"
 					/>
+					<kbd className="wiki-search-kbd" aria-hidden="true" data-shortcut>⌘K</kbd>
 					<ul id="wiki-search-results" className="wiki-search-results" role="listbox" aria-label={t.searchWiki} hidden />
 					<p className="wiki-search-empty" role="status" hidden>{t.noMatches}</p>
 				</div>
@@ -99,6 +100,20 @@ export function WikiSidebar({ meta, lang, terms, active, exact, sections, counts
 				</div>
 			</aside>
 			<div className="wiki-nav-backdrop" data-wiki-nav-close hidden />
+			{/* The search palette (Cmd/Ctrl+K, "/", or the header's search button); behaviour: site/client/wiki-nav.ts. */}
+			<dialog id="wiki-palette" className="wiki-palette" aria-label={t.searchWiki}>
+				<div className="wiki-palette-field">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+					<input
+						id="wiki-palette-input" type="text" placeholder={t.searchWiki} aria-label={t.searchWiki} autoComplete="off" spellCheck={false}
+						role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wiki-palette-results"
+					/>
+					<button type="button" className="wiki-palette-close" data-wiki-palette-close aria-label={t.close}><kbd>esc</kbd></button>
+				</div>
+				<ul id="wiki-palette-results" className="wiki-palette-results" role="listbox" aria-label={t.searchWiki} />
+				<p className="wiki-palette-empty" role="status" hidden>{t.noMatches}</p>
+				<p className="wiki-palette-hint" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd></span><span><kbd>↵</kbd></span><span><kbd>esc</kbd></span></p>
+			</dialog>
 		</>
 	);
 }

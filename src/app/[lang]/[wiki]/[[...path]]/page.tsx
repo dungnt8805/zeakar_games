@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import '@/site/styles/wiki-search.css';
 import { SiteFooter } from '@/components/site/SiteFooter';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { WikiSidebar } from '@/components/wiki/WikiSidebar';
@@ -105,7 +106,7 @@ export default async function Page({ params }: Props) {
 	const otherLang = other?.langs.includes(lang) ? lang : DEFAULT_LANG;
 	return (
 		<>
-			<SiteHeader lang={lang as ChromeLocale} path={path} locales={langs} wiki={{ name: meta.name, href: wikiPath(lang, meta.id, ''), sections: ui(lang).sections }} />
+			<SiteHeader lang={lang as ChromeLocale} path={path} locales={langs} wiki={{ name: meta.name, href: wikiPath(lang, meta.id, ''), sections: ui(lang).sections, search: ui(lang).searchWiki }} />
 			<div className="wiki" data-wiki={meta.id}>
 				<div className="wiki-shell">
 					<WikiSidebar
