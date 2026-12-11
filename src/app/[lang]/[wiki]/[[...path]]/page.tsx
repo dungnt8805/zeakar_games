@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import '@/site/styles/wiki-search.css';
 import { SiteFooter } from '@/components/site/SiteFooter';
 import { SiteHeader } from '@/components/site/SiteHeader';
+import { WikiIcon } from '@/components/wiki/WikiIcon';
 import { WikiSidebar } from '@/components/wiki/WikiSidebar';
 import { siteLang, type ChromeLocale, type Locale } from '@/site/i18n/ui';
 import { LiveWidget } from '@/components/pp/LiveWidget';
@@ -231,6 +232,7 @@ async function Hub({ data }: { data: Data }) {
 			<JsonLd data={breadcrumbJsonLd([{ name: meta.name, path: wikiPath(lang, meta.id, '') }, ...parents, { name, path: pagedPath(base, page) }])} />
 			<Crumbs data={data} items={crumbs} />
 			{fallback ? <Fallback data={data} /> : null}
+			<p className="wiki-eyebrow">{meta.name}</p>
 			<h1>{name}</h1>
 			{page === 1 ? <div className="prose"><Blocks blocks={hub.text.intro} ctx={ctx} /></div> : null}
 			{categories.map((c, i) => <CategoryLinks key={categoryTypes[i]} data={data} type={categoryTypes[i]} cards={c} />)}
@@ -257,7 +259,7 @@ async function EntityPage({ data, entity }: { data: Data; entity: Entity }) {
 	// Later pages of a category: the members only.
 	if (page > 1) {
 		return (
-			<article lang={fallback ? hreflang(entity.lang) : undefined}>
+			<article className={isHome ? 'wiki-home' : 'wiki-article'} lang={fallback ? hreflang(entity.lang) : undefined}>
 				{breadcrumb}
 				<Crumbs data={data} items={[...crumbs, { name: entity.text.name, path: base }]} />
 				{fallback ? <Fallback data={data} /> : null}
@@ -285,11 +287,15 @@ async function EntityPage({ data, entity }: { data: Data; entity: Entity }) {
 	const target = `${entity.type}/${entity.slug}`;
 	const ids = headingIds(entity.text.body);
 	return (
-		<article lang={fallback ? hreflang(entity.lang) : undefined}>
+		<article className={isHome ? 'wiki-home' : 'wiki-article'} lang={fallback ? hreflang(entity.lang) : undefined}>
 			{breadcrumb}
 			{isHome ? null : <Crumbs data={data} items={crumbs} />}
 			{fallback ? <Fallback data={data} /> : null}
-			<header className="entity-head">
+			<header className={isHome ? 'entity-head wiki-hero' : 'entity-head'}>
+				{isHome && image ? (
+					/* eslint-disable-next-line @next/next/no-img-element -- pre-sized wiki artwork */
+					<img className="wiki-hero-art" src={meta.id === 'petit-planet' ? mediaUrl(WIKI_IMAGE[meta.id])! : image} alt="" fetchPriority="high" />
+				) : null}
 				{image && !isPage && !schema.lists ? (
 					<div className="entity-side">
 						{/* eslint-disable-next-line @next/next/no-img-element -- media is served pre-sized from R2 */}
@@ -298,12 +304,25 @@ async function EntityPage({ data, entity }: { data: Data; entity: Entity }) {
 					</div>
 				) : null}
 				<div className="entity-intro">
-					<h1>{name}</h1>
-					{entity.text.summary ? <p className="summary">{entity.text.summary}</p> : null}
+					<p className="wiki-eyebrow">{isHome ? meta.name : typeLabel(terms, entity.type)}</p>
+					<h1>{isHome && name === 'Wiki' ? meta.name : name}</h1>
+					{entity.text.summary || (isHome && entity.text.description) ? <p className="summary">{entity.text.summary || entity.text.description}</p> : null}
+					{isHome ? <button type="button" className="wiki-hero-search" data-wiki-palette-open aria-haspopup="dialog"><WikiIcon type="search" /><span>{t.searchWiki}</span><kbd data-shortcut>⌘K</kbd></button> : null}
 					<Attrs type={entity.type} attrs={entity.attrs} fields={entity.text.fields} ctx={ctx} />
 					{image && !isPage && !schema.lists ? null : <AttrStats type={entity.type} attrs={entity.attrs} fields={entity.text.fields} ctx={ctx} />}
 				</div>
 			</header>
+			{isHome ? (
+				<nav className="wiki-shortcuts" aria-label={t.sections}>
+					{featuredHubs.slice(0, 6).map(([text, list], i) => text && list ? (
+						<Link prefetch={false} key={featured[i]} href={refPath(meta, lang, `${featured[i]}/`)}>
+							<span className="wiki-shortcut-icon"><WikiIcon type={featured[i]} /></span>
+							<span className="wiki-shortcut-name">{typeLabel(terms, featured[i])}<small>{list.total.toLocaleString(lang)}</small></span>
+							<span className="wiki-shortcut-arrow" aria-hidden="true">↗</span>
+						</Link>
+					) : null)}
+				</nav>
+			) : null}
 			<AttrSections type={entity.type} attrs={entity.attrs} fields={entity.text.fields} ctx={ctx} />
 			{isHome ? null : <Contents blocks={entity.text.body} ids={ids} title={t.contents} />}
 			{widget ? (

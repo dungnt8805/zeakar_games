@@ -3,14 +3,7 @@ import { mediaUrl, refPath, wikiPath } from '@/lib/paths';
 import { ui } from '@/lib/ui';
 import type { Card, TypeSchema, WikiMeta } from '@/lib/wiki';
 
-// A glyph per section, so the list scans quickly; unknown types get a dot.
-const ICONS: Record<string, string> = {
-	missions: '🎯', characters: '👥', animals: '🐊', weapons: '🔫', vehicles: '🚗', guides: '📘', challenges: '🏁',
-	cheats: '🎮', collectibles: '🃏', map: '🗺️', places: '📍', story: '📖', 'patch-notes': '📝',
-	fish: '🐟', bugs: '🐞', 'shore-creatures': '🦀', crops: '🌾', flowers: '🌸', recipes: '🍲', furniture: '🛋️',
-	clothes: '👗', outfits: '🎀', vignettes: '🖼️', neighbors: '🏡', events: '🎉', 'starsea-map': '🌌',
-	page: '✦', home: '🏠',
-};
+import { WikiIcon } from './WikiIcon';
 
 export type SidebarProps = {
 	meta: WikiMeta;
@@ -43,7 +36,7 @@ export function WikiSidebar({ meta, lang, terms, active, exact, sections, counts
 					<a className="wiki-id" href={wikiPath(lang, meta.id, '')}>
 						{/* eslint-disable-next-line @next/next/no-img-element -- media is served pre-sized from R2 */}
 						{img ? <img src={img} alt="" width={44} height={44} /> : <span className="wiki-id-mark" aria-hidden="true">✦</span>}
-						<span>{meta.name}</span>
+						<span><small className="wiki-id-caption">Milaan / Wiki</small>{meta.name}</span>
 					</a>
 					<button type="button" className="wiki-nav-close" data-wiki-nav-close aria-label={t.close}>
 						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -66,11 +59,11 @@ export function WikiSidebar({ meta, lang, terms, active, exact, sections, counts
 				<nav className="wiki-nav-list" aria-label={t.sections}>
 					<p className="wiki-nav-label">{t.sections}</p>
 					<ul>
-						<li><a href={wikiPath(lang, meta.id, '')} {...current('home')}><span className="wiki-nav-icon" aria-hidden="true">{ICONS.home}</span><span className="wiki-nav-text">{t.overview}</span></a></li>
+						<li><a href={wikiPath(lang, meta.id, '')} {...current('home')}><span className="wiki-nav-icon" aria-hidden="true"><WikiIcon type="home" /></span><span className="wiki-nav-text">{t.overview}</span></a></li>
 						{sections.map(s => (
 							<li key={s.type}>
 								<a href={refPath(meta, lang, `${s.type}/`)} {...current(s.type)}>
-									<span className="wiki-nav-icon" aria-hidden="true">{ICONS[s.type] ?? '•'}</span>
+									<span className="wiki-nav-icon" aria-hidden="true"><WikiIcon type={s.type} /></span>
 									<span className="wiki-nav-text">{typeLabel(terms, s.type)}</span>
 									{counts[s.type] ? <span className="wiki-nav-count">{counts[s.type].toLocaleString(lang)}</span> : null}
 								</a>
@@ -84,7 +77,7 @@ export function WikiSidebar({ meta, lang, terms, active, exact, sections, counts
 								{pages.map(p => (
 									<li key={p.slug}>
 										<a href={refPath(meta, lang, `page/${p.slug}`)} {...current(`page/${p.slug}`)}>
-											<span className="wiki-nav-icon" aria-hidden="true">{ICONS.page}</span>
+											<span className="wiki-nav-icon" aria-hidden="true"><WikiIcon type="page" /></span>
 											<span className="wiki-nav-text">{p.name}</span>
 										</a>
 									</li>
