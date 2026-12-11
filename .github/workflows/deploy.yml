@@ -1,0 +1,66 @@
+name: Deploy
+
+# Builds the Docker image on an arm64 runner (the server is arm64), copies it over SSH to /apps/lamian_site and
+# restarts it with deploy/compose.yaml. The server keeps its own .env; the database is not touched.
+# Secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY (private key), DEPLOY_KNOWN_HOSTS (ssh-keyscan of the host).
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy lamian.dev
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.sha }}
+      APP_DIR: /apps/lamian_site
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Build the image
+        env:
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          WIKIS: ${{ vars.WIKIS }}
+        run: |
+          docker build --build-arg GOOGLE_SITE_VERIFICATION --build-arg WIKIS -t lamian-site:$TAG .
+          docker save lamian-site:$TAG | gzip > image.tar.gz
+          ls -lh image.tar.gz
+
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n' "$HOST" "$USER" > ~/.ssh/config
+
+      - name: Copy the image and compose file
+        run: scp image.tar.gz deploy/compose.yaml server:$APP_DIR/
+
+      - name: Start the new image
+        run: |
+          ssh server "set -e
+            cd $APP_DIR
+            test -f .env || { echo 'Missing $APP_DIR/.env'; exit 1; }
+            gunzip -c image.tar.gz | docker load && rm image.tar.gz
+            echo TAG=$TAG > tag.env
+            docker compose --env-file tag.env up -d --wait --wait-timeout 120
+            docker tag lamian-site:$TAG lamian-site:latest
+            docker images lamian-site --format '{{.Tag}}' | grep -vx -e $TAG -e latest | sed 's/^/lamian-site:/' | xargs -r docker rmi >/dev/null || true
+            docker image prune -f >/dev/null
+            curl -sf -o /dev/null http://127.0.0.1:3000/robots.txt && echo 'lamian.dev is up at $TAG'"

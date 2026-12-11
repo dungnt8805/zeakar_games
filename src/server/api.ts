@@ -1,16 +1,19 @@
 /**
  * lamian.dev API under /api/* (ported from the Astro site's worker): player accounts, saves, scores, Petit Planet.
- * Called by app/api/[...path]/route.ts with the Worker's bindings.
+ * Called by app/api/[...path]/route.ts with the environment from ./env.ts.
  * Accounts are email + password with a 6-digit email code for sign-up and password reset.
  */
 import { LEADERBOARDS } from '../site/data/leaderboards';
 import { ARCADE_GAMES } from '../site/data/arcade';
 import { ppRoute, ppScheduled } from './petit-planet';
 import { withMediaOrigin } from '../site/lib/media-origin.mjs';
+import type { Db } from './db';
+
+export interface RateLimit { limit(options: { key: string }): Promise<{ success: boolean }> }
 
 export interface Env {
-	ASSETS: { fetch(request: Request): Promise<Response> };
-	DB: D1Database;
+	/** Player accounts, saves, scores and Petit Planet's live data in Postgres (db/players.sql). */
+	DB: Db;
 	/** Where wiki images and fonts are served from (public R2 bucket); empty keeps site paths (local development). */
 	MEDIA_ORIGIN?: string;
 	AUTH_LIMIT?: RateLimit;
@@ -29,7 +32,7 @@ const SESSION_DAYS = 60;
 const CODE_TTL = 15 * 60_000;
 const CODE_RESEND_GAP = 60_000;
 const CODE_MAX_ATTEMPTS = 5;
-const PBKDF2_ITERATIONS = 100_000; // Workers' WebCrypto ceiling.
+const PBKDF2_ITERATIONS = 100_000; // The Workers WebCrypto ceiling the stored hashes were made with.
 const MAX_SAVE_BYTES = 64 * 1024;
 const AVATAR_COUNT = 24;
 const GAME_IDS = new Set(ARCADE_GAMES.map(g => g.id));
@@ -53,7 +56,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 	}
 }
 
-/** The cron trigger (wrangler.jsonc): the Petit Planet code bot. */
+/** The scheduled job (README: the Petit Planet code bot). */
 export function runScheduled(env: Env) {
 	return ppScheduled(env);
 }
@@ -198,7 +201,8 @@ async function sendCode(env: Env, playerId: string, email: string, purpose: 'ver
 		return;
 	}
 	const code = String(randomInt(1_000_000)).padStart(6, '0');
-	await env.DB.prepare('INSERT OR REPLACE INTO email_codes (player_id, purpose, code_hash, expires_at, attempts, sent_at) VALUES (?, ?, ?, ?, 0, ?)')
+	await env.DB.prepare(`INSERT INTO email_codes (player_id, purpose, code_hash, expires_at, attempts, sent_at) VALUES (?, ?, ?, ?, 0, ?)
+		 ON CONFLICT (player_id, purpose) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at`)
 		.bind(playerId, purpose, await sha256(`${playerId}:${code}`), now + CODE_TTL, now).run();
 	const subject = purpose === 'verify' ? `${code} is your Lamian verification code` : `${code} is your Lamian password reset code`;
 	const intro = purpose === 'verify' ? 'Use this code to confirm your email and finish creating your Lamian player account:' : 'Use this code to set a new password for your Lamian player account:';
@@ -282,7 +286,7 @@ async function updateProfile(env: Env, player: Player, body: Record<string, unkn
 
 async function deleteAccount(env: Env, player: Player, body: Record<string, unknown>) {
 	if (!(await checkPassword(typeof body.password === 'string' ? body.password : '', player.password_hash))) throw new HttpError(401, 'bad_login');
-	// D1 enforces foreign keys, so this also removes sessions, codes, saves and scores.
+	// The foreign keys cascade, so this also removes sessions, codes, saves and scores.
 	await env.DB.prepare('DELETE FROM players WHERE id = ?').bind(player.id).run();
 	return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
 }
@@ -300,7 +304,8 @@ async function putSave(env: Env, player: Player, game: string, request: Request)
 		if (!key.startsWith('milaan.') || typeof value !== 'string') throw new HttpError(400, 'bad_save');
 	}
 	const now = Date.now();
-	await env.DB.prepare('INSERT OR REPLACE INTO saves (player_id, game, data, updated_at) VALUES (?, ?, ?, ?)').bind(player.id, game, JSON.stringify(data), now).run();
+	await env.DB.prepare('INSERT INTO saves (player_id, game, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (player_id, game) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
+		.bind(player.id, game, JSON.stringify(data), now).run();
 	return json({ ok: true, updatedAt: now });
 }
 
@@ -333,7 +338,7 @@ function periodStart(period: string | null) {
 async function rankOf(env: Env, game: string, order: 'asc' | 'desc', score: number, since: number) {
 	const agg = order === 'desc' ? 'MAX' : 'MIN';
 	const cmp = order === 'desc' ? '>' : '<';
-	const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM (SELECT ${agg}(score) AS best FROM scores WHERE game = ? AND created_at >= ? GROUP BY player_id) WHERE best ${cmp} ?`)
+	const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM (SELECT ${agg}(score) AS best FROM scores WHERE game = ? AND created_at >= ? GROUP BY player_id) b WHERE best ${cmp} ?`)
 		.bind(game, since, score).first<{ n: number }>();
 	return (row?.n ?? 0) + 1;
 }
@@ -371,9 +376,13 @@ export function checkSameOrigin(request: Request, url: URL) {
 
 export async function rateLimit(request: Request, env: Env) {
 	if (!env.AUTH_LIMIT) return;
-	const ip = request.headers.get('cf-connecting-ip') ?? 'local';
-	const { success } = await env.AUTH_LIMIT.limit({ key: ip });
+	const { success } = await env.AUTH_LIMIT.limit({ key: clientIp(request) });
 	if (!success) throw new HttpError(429, 'too_many');
+}
+
+/** The visitor's address as the reverse proxy in front of the app reports it (the first X-Forwarded-For entry). */
+export function clientIp(request: Request) {
+	return request.headers.get('x-forwarded-for')?.split(',')[0].trim() || request.headers.get('x-real-ip') || 'local';
 }
 
 export async function readJson(request: Request): Promise<Record<string, unknown>> {

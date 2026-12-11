@@ -4,18 +4,14 @@ import type { Locale } from '@/site/i18n/ui';
 import { type CodeView, renderCodesTable } from '@/site/lib/petit-planet-codes';
 import { withMediaOrigin } from '@/site/lib/media-origin.mjs';
 import { resolveReward } from '@/site/lib/petit-planet-market';
-import type { Env } from '@/server/api';
 import { MEDIA_ORIGIN } from './media';
 import { PPLiveInit } from './PPLiveInit';
 
-/** Today's codes from D1 (the seed list when D1 isn't there, e.g. under `next dev` with Postgres). */
+/** Today's codes from the database (the seed list when it can't be reached). */
 async function currentCodes(lang: Locale, now: number): Promise<CodeView[]> {
 	try {
-		const [{ env }, { liveCodes }] = await Promise.all([
-			import(/* webpackIgnore: true */ /* @vite-ignore */ 'cloudflare:workers'),
-			import('@/server/petit-planet'),
-		]);
-		return await liveCodes(env as unknown as Env, lang);
+		const [{ getEnv }, { liveCodes }] = await Promise.all([import('@/server/env'), import('@/server/petit-planet')]);
+		return await liveCodes(getEnv(), lang);
 	} catch {
 		return SEED.filter(c => c.endsAt == null || c.endsAt > now).map(c => ({
 			code: c.code, rewards: c.rewards.map(r => resolveReward(r.item, r.qty, lang)), endsAt: c.endsAt,

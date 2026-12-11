@@ -1,17 +1,32 @@
-// Checks a running site (the vinext dev server, `wrangler dev` of a build, or production) against the rules the
-// Astro build enforced in scripts/verify-build.mjs: hash-locked legacy policy files, app policy URLs, store images,
-// privacy documents, sitemaps, robots/llms files, translations, and the SEO head of every site page.
+// Checks a running site (`npm run start` of a build, `npm run dev`, or production) against the rules the Astro build
+// enforced in scripts/verify-build.mjs: hash-locked legacy policy files, app policy URLs, store images, privacy
+// documents, sitemaps, robots/llms files, translations, and the SEO head of every site page. It also runs the offline
+// wiki data validator (scripts/validate-data.ts, all wikis), which must exit 0.
 // Every failed check is listed (not just the first), so a partly ported site shows everything that is left.
 //
 //   node scripts/verify.ts https://lamian.dev
-//   node scripts/verify.ts http://localhost:3203 --dev                 # vinext dev: root legacy .html files unstyled
-//   node scripts/verify.ts http://localhost:8787 --dist dist/client    # a local build: also count static assets
+//   node scripts/verify.ts http://localhost:3000                       # npm run build && npm run start
+//   node scripts/verify.ts http://localhost:3000 --wikis               # the same, started with WIKIS=on
 //
-// The styled root .html files only exist in a build's output (scripts/legacy-policies.ts --out), hence --dev.
+// By default the wikis are expected off (src/proxy.ts WIKIS_OFF): their pages, sitemaps, /wiki-index, /wiki-list
+// and /api/pp answer 404. --wikis is for a copy that serves the wikis: their content is only in Postgres, so that is
+// `npm run db:dev`, `npm run db:seed`, then `npm run build && WIKIS=on npm run start`. It skips those 404 checks and
+// instead, for each wiki in data/*/wiki.json and the languages en, vi and ja (where the wiki has them), checks the
+// indexing of the wikis:
+//   - /sitemap/<wiki>.<lang>.xml: a sample of up to 40 URLs (with every /page/<n>/ URL of the hub with the most
+//     pages) answers 200, its <link rel=canonical> is the URL itself, its hreflang alternates (x-default included)
+//     are exactly the sitemap's xhtml:link set, and it is not noindex;
+//   - that hub's pagination: /page/1/ answers 308 to the hub, /page/<last+1>/ answers 404, and page 2 has a
+//     nav.pager with rel=prev (and rel=next when there is a page 3) and a self canonical;
+//   - /wiki-index/<wiki>.<lang>.json has the { n, p, t, a?, h? } entries, at least one a section hub (h: 1);
+//   - /wiki-list/<wiki>.<lang>.<type>~.json of that hub lists as many items as the hub's .hub-count data-total.
+//
+// --dev skips the styled root .html files and /.nojekyll, for a dev server that does not run src/proxy.ts the same way.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import * as cheerio from 'cheerio';
 import { preparePolicyHtml, stripLegacyPresentation } from '../src/site/lib/policy-presentation.mjs';
 
@@ -23,9 +38,9 @@ while (!existsSync(join(repo, 'docs/ui-review/legacy-policy-manifest.json'))) {
 }
 const args = process.argv.slice(2);
 const origin = args.find(a => /^https?:\/\//.test(a))?.replace(/\/$/, '');
-if (!origin) throw new Error('usage: node scripts/verify.ts <origin> [--dev] [--dist <dir>]');
+if (!origin) throw new Error('usage: node scripts/verify.ts <origin> [--dev] [--wikis]');
 const dev = args.includes('--dev');
-const distDir = args.includes('--dist') ? resolve(app, args[args.indexOf('--dist') + 1]) : null;
+const wikisOn = args.includes('--wikis');
 
 const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
@@ -111,7 +126,7 @@ await pool(mediaManifest.assets, async asset => assert.equal(sha256(await get(as
 // ---- Static files the old hosts needed ----
 await pool(arcadeIds, id => get(`/playable/${id}/index.html`));
 await check(async () => assert.equal((await text('/CNAME')).trim(), 'lamian.dev', 'CNAME must name lamian.dev'));
-await check(() => get('/.nojekyll'));
+if (!dev) await check(() => get('/.nojekyll'));
 
 // ---- Sitemaps, robots, llms ----
 const locs = (xml: string) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
@@ -119,7 +134,11 @@ let wikiUrls = 0;
 await check(async () => {
 	const parts = locs(await text('/sitemap.xml'));
 	assert.equal(parts[0], `${SITE}/sitemap-site.xml`, 'Sitemap index must start with the site pages');
-	for (const wiki of ['petit-planet', 'gta6']) assert(parts.some(p => p.startsWith(`${SITE}/sitemap/${wiki}.`)), `Sitemap index lacks the ${wiki} sitemaps`);
+	// Switched off (src/lib/wikis-switch), the wikis are not listed; switched on, every wiki is.
+	for (const wiki of ['gta6', 'petit-planet']) {
+		const listed = parts.some(p => p.startsWith(`${SITE}/sitemap/${wiki}.`));
+		assert.equal(listed, wikisOn, `Sitemap index ${wikisOn ? 'must list' : 'lists the switched-off'} ${wiki}`);
+	}
 	await pool(parts.slice(1), async part => {
 		const urls = locs(await text(new URL(part).pathname));
 		assert(urls.length > 0 && urls.length < 50_000, `${part} has ${urls.length} URLs (must be 1–49,999)`);
@@ -130,7 +149,101 @@ await check(async () => {
 	const siteUrls = locs(await text('/sitemap-site.xml'));
 	assert.deepEqual([...siteUrls].sort(), [...expectedUrls].sort(), 'Site sitemap must list every canonical site page once');
 });
-for (const legacy of ['/sitemap-gta6.xml', '/sitemap-petit-planet.xml']) await check(async () => assert(locs(await text(legacy)).length > 0, `${legacy} is empty`));
+// The switched-off wikis answer 404 everywhere, before the app (src/proxy.ts), list pages and their JSON included.
+const wikisOff = [
+	'/gta6/', '/vi/gta6/', '/petit-planet/', '/th/petit-planet/codes/', '/sitemap-gta6.xml', '/sitemap/gta6.en.xml', '/api/pp/codes',
+	'/gta6/animals/page/2/', '/vi/petit-planet/furniture/page/3/', '/wiki-list/gta6.en.animals~.json', '/sitemap/index.xml',
+];
+if (!wikisOn) for (const off of wikisOff) {
+	await check(async () => assert.equal((await fetch(origin + off, { redirect: 'manual' })).status, 404, `${off} must answer 404 while the wikis are off`));
+}
+// ---- Wiki data (offline): schemas, refs, texts and terms of every wiki in data/ ----
+await check(() => {
+	const run = spawnSync(process.execPath, [join(app, 'scripts/validate-data.ts')], { cwd: app, encoding: 'utf8' });
+	const errors = `${run.stdout ?? ''}${run.stderr ?? ''}`.split('\n').filter(l => /error/i.test(l)).slice(0, 3).join(' | ');
+	assert.equal(run.status, 0, `scripts/validate-data.ts exited ${run.status ?? run.signal}${errors ? `: ${errors}` : ''}`);
+});
+
+// ---- Wiki indexing (--wikis only): sitemaps against page heads, pagination, search index, list JSON ----
+const wikiStats = { sitemaps: 0, pages: 0, paginated: 0, indexes: 0, lists: 0 };
+if (wikisOn) {
+	type WikiJson = { id: string; langs: string[]; types: Record<string, { path?: string; lists?: unknown }> };
+	const wikis = readdirSync(join(app, 'data'), { withFileTypes: true })
+		.filter(d => d.isDirectory() && existsSync(join(app, 'data', d.name, 'wiki.json')))
+		.map(d => json(join(app, 'data', d.name, 'wiki.json')) as WikiJson);
+	const unescape = (s: string) => s.replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+	const sitePath = (url: string) => (url.startsWith(SITE) ? url.slice(SITE.length) : new URL(url, SITE).pathname);
+	const pairs = (list: [string, string][]) => list.map(([code, href]) => `${code} ${href}`).sort();
+	const wikiTasks: (() => Promise<void>)[] = [];
+	for (const wiki of wikis) for (const lang of ['en', 'vi', 'ja'].filter(l => wiki.langs.includes(l))) {
+		const prefix = `${lang === 'en' ? '' : `/${lang}`}/${wiki.id}/`;
+		/** The hub type whose URL is `path` (a hub of a type without `lists`), or null. */
+		const hubType = (path: string) => {
+			const rel = path.startsWith(prefix) ? path.slice(prefix.length).replace(/\/$/, '') : null;
+			return Object.entries(wiki.types).find(([type, t]) => type !== 'page' && !t.lists && (t.path ?? type) === rel)?.[0] ?? null;
+		};
+		wikiTasks.push(async () => {
+			const sitemap = `/sitemap/${wiki.id}.${lang}.xml`;
+			const xml = await text(sitemap);
+			wikiStats.sitemaps++;
+			const urls = [...xml.matchAll(/<url><loc>([^<]+)<\/loc>(.*?)<\/url>/g)].map(m => ({
+				loc: unescape(m[1]),
+				alts: [...m[2].matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)"\/>/g)].map(a => [a[1], unescape(a[2])] as [string, string]),
+			}));
+			assert(urls.length > 0, `${sitemap} lists no URLs`);
+			assert(urls.every(u => u.alts.some(([code]) => code === 'x-default')), `${sitemap}: a URL has no x-default alternate`);
+			// The hub with the most /page/<n>/ URLs; all of them are checked, plus an even spread of the rest.
+			const paged = new Map<string, number>();
+			for (const { loc } of urls) {
+				const m = sitePath(loc).match(/^(.*\/)page\/(\d+)\/$/);
+				if (m && hubType(m[1])) paged.set(m[1], Math.max(paged.get(m[1]) ?? 0, Number(m[2])));
+			}
+			const [hub, last] = [...paged].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+			const sample = urls.filter(u => hub && sitePath(u.loc).startsWith(`${hub}page/`)).slice(0, 40);
+			const rest = urls.filter(u => !sample.includes(u));
+			const step = Math.max(1, rest.length / Math.max(1, 40 - sample.length));
+			for (let i = 0; sample.length < 40 && Math.floor(i) < rest.length; i += step) sample.push(rest[Math.floor(i)]);
+			await pool(sample, async ({ loc, alts }) => {
+				const path = sitePath(loc);
+				const { $ } = await page(path);
+				wikiStats.pages++;
+				assert.equal($('link[rel="canonical"]').attr('href'), loc, `Wrong canonical: ${path}`);
+				const head = $('link[rel="alternate"][hreflang]').toArray().map(el => [$(el).attr('hreflang')!, $(el).attr('href')!] as [string, string]);
+				assert.deepEqual(pairs(head), pairs(alts), `hreflang alternates differ from ${sitemap}: ${path}`);
+				assert(!/noindex/i.test($('meta[name="robots"]').attr('content') ?? ''), `Sitemap URL is noindex: ${path}`);
+			}, 4);
+			if (!hub) return;
+			// Pagination of that hub: /page/1/ is the hub itself, past the end is not found, page 2 links both ways.
+			wikiStats.paginated++;
+			const first = await fetch(`${origin}${hub}page/1/`, { redirect: 'manual' });
+			assert.equal(first.status, 308, `${hub}page/1/ must answer 308, got ${first.status}`);
+			assert.equal(new URL(first.headers.get('location') ?? '', origin).pathname, hub, `${hub}page/1/ must redirect to ${hub}`);
+			assert.equal((await fetch(`${origin}${hub}page/${last + 1}/`, { redirect: 'manual' })).status, 404, `${hub}page/${last + 1}/ must answer 404`);
+			const second = (await page(`${hub}page/2/`)).$;
+			assert(second('nav.pager a[rel="prev"]').length, `No rel=prev link in nav.pager: ${hub}page/2/`);
+			if (last > 2) assert(second('nav.pager a[rel="next"]').length, `No rel=next link in nav.pager: ${hub}page/2/`);
+			assert.equal(second('link[rel="canonical"]').attr('href'), `${SITE}${hub}page/2/`, `Page 2 must be its own canonical: ${hub}page/2/`);
+			// The hub's whole list as JSON (filters and search) has as many items as the hub says it has.
+			const type = hubType(hub)!;
+			const listFile = `/wiki-list/${wiki.id}.${lang}.${type.replaceAll('/', '~')}~.json`; // a list key's '/' is written '~'
+			const list = JSON.parse(await text(listFile)) as unknown[];
+			const total = Number((await page(hub)).$('.hub-count').first().attr('data-total') ?? -1); // the list's size, unformatted
+			assert(Array.isArray(list) && list.length === total, `${listFile} has ${list.length} items, ${hub} shows ${total}`);
+			wikiStats.lists++;
+		});
+		wikiTasks.push(async () => {
+			const path = `/wiki-index/${wiki.id}.${lang}.json`;
+			const entries = JSON.parse(await text(path)) as { n: unknown; p: unknown; t: unknown; a?: unknown; h?: unknown }[];
+			assert(Array.isArray(entries) && entries.length, `${path} is empty`);
+			const bad = entries.find(e => typeof e.n !== 'string' || typeof e.p !== 'string' || typeof e.t !== 'string' || (e.a !== undefined && typeof e.a !== 'string') || (e.h !== undefined && e.h !== 1));
+			assert(!bad, `${path}: entry is not { n, p, t, a?, h? }: ${JSON.stringify(bad)}`);
+			assert(entries.some(e => e.h === 1), `${path} has no section hub (h: 1)`);
+			wikiStats.indexes++;
+		});
+	}
+	await pool(wikiTasks, task => task(), 2);
+}
+
 await check(async () => assert((await text('/robots.txt')).includes(`Sitemap: ${SITE}/sitemap.xml`), 'Missing robots.txt sitemap URL'));
 await check(async () => {
 	const llms = await text('/llms.txt');
@@ -229,19 +342,7 @@ for (const locale of LOCALES) {
 }
 await pool(tasks, task => task(), 4);
 
-// ---- Static asset count of a build (Workers: 20,000 files per version on Free, 100,000 on Paid) ----
-if (distDir) await check(() => {
-	const ignored = readFileSync(join(distDir, '.assetsignore'), 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
-	for (const dir of ['/media/petit-planet/', '/fonts/petit-planet/', '/media/gta6/', '/fonts/gta6/']) assert(ignored.includes(dir), `${dir} must stay out of static assets (R2)`);
-	const deployed = readdirSync(distDir, { recursive: true, withFileTypes: true })
-		.filter(entry => entry.isFile())
-		.map(entry => `/${relative(distDir, join(entry.parentPath, entry.name)).split(sep).join('/')}`)
-		.filter(path => path !== '/.assetsignore' && !ignored.some(prefix => path.startsWith(prefix)));
-	assert(deployed.length < 100_000, `${deployed.length} static asset files exceed the 100,000 per-version limit`);
-	console.log(`${deployed.length} static asset files to deploy (limit 100,000 on Workers Paid).`);
-});
-
-console.log(`${checks} checks: ${policies.files.length} legacy policy files, ${mediaManifest.assets.length} store images, ${expectedUrls.length} site pages, sitemaps (${wikiUrls} wiki URLs), robots/llms, translations.`);
+console.log(`${checks} checks: ${policies.files.length} legacy policy files, ${mediaManifest.assets.length} store images, ${expectedUrls.length} site pages, sitemaps (${wikiUrls} wiki URLs), robots/llms, translations, wiki data${wikisOn ? `, wikis: ${wikiStats.sitemaps} sitemaps, ${wikiStats.pages} pages, ${wikiStats.paginated} paginated hubs, ${wikiStats.indexes} search indexes, ${wikiStats.lists} list files` : ''}.`);
 if (failures.length) {
 	console.log(`\n${failures.length} failed:\n  ${failures.slice(0, 80).join('\n  ')}${failures.length > 80 ? `\n  … and ${failures.length - 80} more` : ''}`);
 	process.exitCode = 1;

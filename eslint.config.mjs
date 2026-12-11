@@ -14,8 +14,6 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Build output, local state, and static files served as they are (games, policy scripts).
     "dist/**",
-    ".vinext/**",
-    ".wrangler/**",
     ".cache/**",
     "public/**",
     "legacy/**",
