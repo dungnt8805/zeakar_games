@@ -6,12 +6,9 @@
 //
 //   node scripts/verify.ts https://lamian.dev
 //   node scripts/verify.ts http://localhost:3000                       # npm run build && npm run start
-//   node scripts/verify.ts http://localhost:3000 --wikis               # the same, started with WIKIS=on
 //
-// By default the wikis are expected off (src/proxy.ts WIKIS_OFF): their pages, sitemaps, /wiki-index, /wiki-list
-// and /api/pp answer 404. --wikis is for a copy that serves the wikis: their content is only in Postgres, so that is
-// `npm run db:dev`, `npm run db:seed`, then `npm run build && WIKIS=on npm run start`. It skips those 404 checks and
-// instead, for each wiki in data/*/wiki.json and the languages en, vi and ja (where the wiki has them), checks the
+// The wikis' content is only in Postgres, so a local copy needs `npm run db:dev` and `npm run db:seed` first. For each
+// wiki in data/*/wiki.json and the languages en, vi and ja (where the wiki has them), checks the
 // indexing of the wikis:
 //   - /sitemap/<wiki>.<lang>.xml: a sample of up to 40 URLs (with every /page/<n>/ URL of the hub with the most
 //     pages) answers 200, its <link rel=canonical> is the URL itself, its hreflang alternates (x-default included)
@@ -38,9 +35,8 @@ while (!existsSync(join(repo, 'docs/ui-review/legacy-policy-manifest.json'))) {
 }
 const args = process.argv.slice(2);
 const origin = args.find(a => /^https?:\/\//.test(a))?.replace(/\/$/, '');
-if (!origin) throw new Error('usage: node scripts/verify.ts <origin> [--dev] [--wikis]');
+if (!origin) throw new Error('usage: node scripts/verify.ts <origin> [--dev]');
 const dev = args.includes('--dev');
-const wikisOn = args.includes('--wikis');
 
 const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
@@ -134,10 +130,8 @@ let wikiUrls = 0;
 await check(async () => {
 	const parts = locs(await text('/sitemap.xml'));
 	assert.equal(parts[0], `${SITE}/sitemap-site.xml`, 'Sitemap index must start with the site pages');
-	// Switched off (src/lib/wikis-switch), the wikis are not listed; switched on, every wiki is.
 	for (const wiki of ['gta6', 'petit-planet']) {
-		const listed = parts.some(p => p.startsWith(`${SITE}/sitemap/${wiki}.`));
-		assert.equal(listed, wikisOn, `Sitemap index ${wikisOn ? 'must list' : 'lists the switched-off'} ${wiki}`);
+		assert(parts.some(p => p.startsWith(`${SITE}/sitemap/${wiki}.`)), `Sitemap index must list ${wiki}`);
 	}
 	await pool(parts.slice(1), async part => {
 		const urls = locs(await text(new URL(part).pathname));
@@ -149,14 +143,6 @@ await check(async () => {
 	const siteUrls = locs(await text('/sitemap-site.xml'));
 	assert.deepEqual([...siteUrls].sort(), [...expectedUrls].sort(), 'Site sitemap must list every canonical site page once');
 });
-// The switched-off wikis answer 404 everywhere, before the app (src/proxy.ts), list pages and their JSON included.
-const wikisOff = [
-	'/gta6/', '/vi/gta6/', '/petit-planet/', '/th/petit-planet/codes/', '/sitemap-gta6.xml', '/sitemap/gta6.en.xml', '/api/pp/codes',
-	'/gta6/animals/page/2/', '/vi/petit-planet/furniture/page/3/', '/wiki-list/gta6.en.animals~.json', '/sitemap/index.xml',
-];
-if (!wikisOn) for (const off of wikisOff) {
-	await check(async () => assert.equal((await fetch(origin + off, { redirect: 'manual' })).status, 404, `${off} must answer 404 while the wikis are off`));
-}
 // ---- Wiki data (offline): schemas, refs, texts and terms of every wiki in data/ ----
 await check(() => {
 	const run = spawnSync(process.execPath, [join(app, 'scripts/validate-data.ts')], { cwd: app, encoding: 'utf8' });
@@ -164,9 +150,9 @@ await check(() => {
 	assert.equal(run.status, 0, `scripts/validate-data.ts exited ${run.status ?? run.signal}${errors ? `: ${errors}` : ''}`);
 });
 
-// ---- Wiki indexing (--wikis only): sitemaps against page heads, pagination, search index, list JSON ----
+// ---- Wiki indexing: sitemaps against page heads, pagination, search index, list JSON ----
 const wikiStats = { sitemaps: 0, pages: 0, paginated: 0, indexes: 0, lists: 0 };
-if (wikisOn) {
+{
 	type WikiJson = { id: string; langs: string[]; types: Record<string, { path?: string; lists?: unknown }> };
 	const wikis = readdirSync(join(app, 'data'), { withFileTypes: true })
 		.filter(d => d.isDirectory() && existsSync(join(app, 'data', d.name, 'wiki.json')))
@@ -342,7 +328,7 @@ for (const locale of LOCALES) {
 }
 await pool(tasks, task => task(), 4);
 
-console.log(`${checks} checks: ${policies.files.length} legacy policy files, ${mediaManifest.assets.length} store images, ${expectedUrls.length} site pages, sitemaps (${wikiUrls} wiki URLs), robots/llms, translations, wiki data${wikisOn ? `, wikis: ${wikiStats.sitemaps} sitemaps, ${wikiStats.pages} pages, ${wikiStats.paginated} paginated hubs, ${wikiStats.indexes} search indexes, ${wikiStats.lists} list files` : ''}.`);
+console.log(`${checks} checks: ${policies.files.length} legacy policy files, ${mediaManifest.assets.length} store images, ${expectedUrls.length} site pages, sitemaps (${wikiUrls} wiki URLs), robots/llms, translations, wiki data, wikis: ${wikiStats.sitemaps} sitemaps, ${wikiStats.pages} pages, ${wikiStats.paginated} paginated hubs, ${wikiStats.indexes} search indexes, ${wikiStats.lists} list files.`);
 if (failures.length) {
 	console.log(`\n${failures.length} failed:\n  ${failures.slice(0, 80).join('\n  ')}${failures.length > 80 ? `\n  … and ${failures.length - 80} more` : ''}`);
 	process.exitCode = 1;

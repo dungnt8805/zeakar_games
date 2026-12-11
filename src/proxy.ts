@@ -1,20 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { LEGACY_FILE_NAMES } from '@/components/policies/legacy-files.generated';
-import { wikisOn } from '@/lib/wikis-switch';
 
 // Every page lives under app/[lang]; English URLs have no prefix (/play/x is /en/play/x internally), as on the
 // Astro site. /en/... redirects to the unprefixed URL.
 const LANGS = new Set(['en', 'vi', 'zh', 'fr', 'th', 'ja', 'ko', 'de', 'es', 'es-mx', 'pt-br', 'it', 'pl', 'ru', 'zh-hant']);
-
-// The GTA 6 and Petit Planet wikis are switched off unless WIKIS=on (lib/wikis-switch, which also shows the header's
-// Wikis menu and the wikis' sitemaps in /sitemap.xml): their pages, search index, lists, sitemaps and the Petit Planet
-// API answer 404 here, before the app runs. Local testing: WIKIS=on npm run start, then scripts/verify.ts --wikis.
-// Before switching them on in production:
-// - seed the wikis' Postgres (DATABASE_URL) with `npm run db:seed` so the list pages, counts, search index and sitemap
-//   URLs are current, and build with WIKIS=on too (the prerendered site pages carry the header);
-// - schedule the Petit Planet code bot (runScheduled in src/server/api.ts);
-// - add a wiki section to llms.txt, built from data/<wiki>/wiki.json and data/<wiki>/texts/en/_types.json.
-const WIKIS_OFF = /^\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/)?(?:gta6|petit-planet)(?:\/|$)|^\/wiki-index\/|^\/sitemap\/(?:gta6|petit-planet)\.|^\/sitemap-(?:gta6|petit-planet)\.xml$|^\/api\/pp\/|^\/sitemap\/index\.xml$|^\/wiki-list\//;
 
 /** Paths that are not pages: Next's own files, the API, sitemaps, CNAME, or anything with a file extension. */
 const NOT_PAGE = /^\/(?:_next\/|api\/|sitemap\/|CNAME$)|\.[a-z0-9]+$/i;
@@ -22,9 +11,6 @@ const NOT_PAGE = /^\/(?:_next\/|api\/|sitemap\/|CNAME$)|\.[a-z0-9]+$/i;
 export function proxy(request: NextRequest) {
 	const url = request.nextUrl;
 	const path = url.pathname;
-	if (!wikisOn() && WIKIS_OFF.test(path)) {
-		return new NextResponse('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
-	}
 	const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
 	if (host === 'www.lamian.dev') return NextResponse.redirect(`https://lamian.dev${path}${url.search}`, 301);
 
@@ -58,7 +44,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-	// Everything but Next's build files: the proxy also guards the switched-off wikis and the API, and serves the
-	// playable folders and legacy policy files.
+	// Everything but Next's build files: the proxy also redirects www and serves the playable folders and
+	// legacy policy files.
 	matcher: ['/((?!_next/static/|_next/image).*)'],
 };
