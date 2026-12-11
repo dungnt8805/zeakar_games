@@ -3,6 +3,12 @@ import { getGames } from '../data/games';
 import ARCADE_TEXT from '../i18n/arcade-games.json';
 import MESSAGES from '../i18n/messages.json';
 import { LANGUAGE_NAMES, LOCALES, localizedArcadePath, localizedGamePath, localizedPath } from '../i18n/ui';
+import GTA6 from '../../../data/gta6/wiki.json';
+import GTA6_PAGES from '../../../data/gta6/texts/en/page.json';
+import GTA6_TYPES from '../../../data/gta6/texts/en/_types.json';
+import PP from '../../../data/petit-planet/wiki.json';
+import PP_PAGES from '../../../data/petit-planet/texts/en/page.json';
+import PP_TYPES from '../../../data/petit-planet/texts/en/_types.json';
 
 // llms.txt (https://llmstxt.org): a Markdown map of the site for language models, built from the same data as the pages.
 const en = MESSAGES.en;
@@ -22,6 +28,30 @@ function header(site: URL) {
 	];
 }
 
+type WikiText = Record<string, { name: string; description?: string }>;
+const WIKIS = [
+	{ wiki: GTA6, pages: GTA6_PAGES as WikiText, types: GTA6_TYPES as WikiText },
+	{ wiki: PP, pages: PP_PAGES as WikiText, types: PP_TYPES as WikiText },
+];
+
+/** Each wiki's home and section hubs (the first type of each path; category types share their hub's path), in English. */
+function wikiLines(site: URL) {
+	const url = (path: string) => new URL(path, site).href;
+	const lines: string[] = [];
+	for (const { wiki, pages, types } of WIKIS) {
+		const langs = wiki.langs.map(lang => (lang === 'en' ? '/' : `/${lang}/`)).join(', ');
+		lines.push('', `## ${wiki.name}`, '', `In ${wiki.langs.length} languages (${langs}); the links below are the English versions.`, '');
+		lines.push(`- [${wiki.name}](${url(`/${wiki.id}/`)}): ${pages.home.description}`);
+		const hubs = new Set<string>();
+		for (const [type, { path }] of Object.entries(wiki.types as Record<string, { path: string }>)) {
+			if (!path || hubs.has(path) || !types[type]?.description) continue;
+			hubs.add(path);
+			lines.push(`- [${types[type].name}](${url(`/${wiki.id}/${path}/`)}): ${types[type].description}`);
+		}
+	}
+	return lines;
+}
+
 const byCategory = () => ARCADE_CATEGORIES.map(category => ({
 	category,
 	label: en.arcade.categories[category],
@@ -39,13 +69,14 @@ export function llmsIndex(site: URL) {
 		`- [Free web games](${url(localizedArcadePath('en'))}): ${en.arcade.description}`,
 		`- [Privacy policies](${url(localizedPath('en', '/policies/'))}): privacy policy for each app and for the website`,
 	];
+	lines.push(...wikiLines(site));
 	for (const { label, games } of byCategory()) {
 		lines.push('', `## ${label}`, '');
 		for (const game of games) lines.push(`- [${game.title}](${url(localizedArcadePath('en', game.id))}): ${arcadeMessages[game.id].desc}`);
 	}
 	lines.push('', '## Mobile apps', '');
 	for (const game of getGames('en')) lines.push(`- [${game.title}](${url(localizedGamePath('en', game.id))}): ${game.description}`);
-	lines.push('', '## Optional', '', `- [Full game guides](${url('/llms-full.txt')}): how to play and features for every game`, `- [Sitemap](${url('/sitemap.xml')}): every page in every language`);
+	lines.push('', '## Optional', '', `- [Full game guides](${url('/llms-full.txt')}): how to play and features for every game`, `- [Sitemap](${url('/sitemap.xml')}): every page in every language, every wiki article included`);
 	return `${lines.join('\n')}\n`;
 }
 
