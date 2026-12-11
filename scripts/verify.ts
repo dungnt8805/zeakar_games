@@ -238,6 +238,10 @@ await check(async () => {
 		assert(llms.includes(`](${SITE}${route})`), `llms.txt is missing ${route}`);
 		assert(llmsFull.includes(`URL: ${SITE}${route}\n`), `llms-full.txt is missing ${route}`);
 	}
+	// Each wiki's home and section hubs are listed, and every wiki link answers 200.
+	const wikiLinks = [...llms.matchAll(/\]\((https:\/\/lamian\.dev\/(?:gta6|petit-planet)\/[^)]*)\)/g)].map(m => m[1]);
+	for (const wiki of ['gta6', 'petit-planet']) assert(wikiLinks.includes(`${SITE}/${wiki}/`), `llms.txt is missing the ${wiki} wiki`);
+	await pool(wikiLinks, link => get(new URL(link).pathname), 4);
 });
 
 // ---- Translations ----
