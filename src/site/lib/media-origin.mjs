@@ -1,7 +1,7 @@
 /**
  * Wiki images and fonts are served from the public R2 bucket `lamian-media` on its own domain, so they never count as
- * Worker requests. Pages and data keep site paths (/media/<wiki>/…, /fonts/<wiki>/…, which are also the bucket keys);
- * the build (scripts/media-origin.mjs) and the worker (wiki pages, codes table) point them at the media origin.
+ * site requests. Pages and data keep site paths (/media/<wiki>/…, /fonts/<wiki>/…, which are also the bucket keys);
+ * the wiki pages and the codes table point them at the media origin.
  */
 export const WIKI_MEDIA_ORIGIN = 'https://media.lamian.dev';
 

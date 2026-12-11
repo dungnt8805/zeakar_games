@@ -1,8 +1,9 @@
 // The wiki sidebar (components/wiki/WikiSidebar.tsx): the drawer on narrow screens, the search box, and the search
 // palette (Cmd/Ctrl+K, "/", or the header's search button). Both searches share /wiki-index/<wiki>.<lang>.json,
-// loaded the first time either is used.
+// loaded the first time either is used. Entries carry the English name too (`a`), so an English proper noun finds the
+// item on any language's page; section hubs are marked `h`.
 
-type Entry = { n: string; p: string; t: string };
+type Entry = { n: string; p: string; t: string; a?: string; h?: 1 };
 
 const WIDE = '(min-width: 1024px)';
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -15,28 +16,57 @@ export function initWikiNav() {
 	initPalette(nav);
 }
 
-type Indexed = Entry & { key: string };
-let index: Promise<Indexed[]> | null = null;
+type Indexed = Entry & { name: string; alt: string };
+let index: Promise<Indexed[] | null> | null = null;
+/** The index, or null when it did not load; a failed load is not kept, so the next use tries again. */
 const loadIndex = (url: string) => (index ??= fetch(url)
-	.then(res => (res.ok ? res.json() : []))
-	.then((data: Entry[]) => data.map(e => ({ ...e, key: fold(e.n) })))
-	.catch(() => [] as Indexed[]));
+	.then(res => (res.ok ? (res.json() as Promise<Entry[]>) : Promise.reject(new Error(String(res.status)))))
+	.then(data => data.map(e => ({ ...e, name: fold(e.n), alt: e.a ? fold(e.a) : '' })))
+	.catch(() => {
+		index = null;
+		return null;
+	}));
 
-/** Entries whose name contains the query, names starting with it first, then shorter names. */
-function search(entries: Indexed[], query: string, limit: number) {
+/** Fills a search's status line: "No matches", or, when the index did not load, the failure and a retry button. */
+function note(el: HTMLElement, failed: boolean, retry: () => void) {
+	if (!failed) {
+		el.textContent = el.dataset.empty ?? '';
+		return;
+	}
+	const button = Object.assign(document.createElement('button'), { type: 'button', className: 'wiki-search-retry', textContent: el.dataset.retry ?? '' });
+	button.addEventListener('click', retry);
+	el.replaceChildren(`${el.dataset.failed ?? ''} `, button);
+}
+
+type Hit = Indexed & { viaAlt: boolean };
+
+/**
+ * Entries whose name (or English name) contains the query: names starting with it first, among those section hubs
+ * first, then shorter names; then the other matches, shorter names first. `viaAlt` marks a hit found by the English
+ * name only, which the result shows under the name.
+ */
+function search(entries: Indexed[], query: string, limit: number): Hit[] {
 	const q = fold(query.trim());
 	if (!q) return [];
 	return entries
-		.map(e => ({ e, at: e.key.indexOf(q) }))
-		.filter(h => h.at >= 0)
-		.sort((a, b) => (a.at === 0 ? 0 : 1) - (b.at === 0 ? 0 : 1) || a.e.n.length - b.e.n.length)
+		.flatMap(e => {
+			const at = e.name.indexOf(q);
+			const alt = e.alt ? e.alt.indexOf(q) : -1;
+			if (at < 0 && alt < 0) return [];
+			return [{ e, prefix: at === 0 || alt === 0, viaAlt: at < 0 }];
+		})
+		.sort((a, b) => Number(b.prefix) - Number(a.prefix)
+			|| (a.prefix ? Number(!!b.e.h) - Number(!!a.e.h) : 0)
+			|| a.e.n.length - b.e.n.length)
 		.slice(0, limit)
-		.map(h => h.e);
+		.map(h => ({ ...h.e, viaAlt: h.viaAlt }));
 }
 
-function resultLink(e: Entry, id: string) {
+function resultLink(e: Hit, id: string) {
 	const link = Object.assign(document.createElement('a'), { href: e.p, id });
-	link.append(Object.assign(document.createElement('span'), { textContent: e.n }));
+	const name = Object.assign(document.createElement('span'), { textContent: e.n });
+	if (e.viaAlt && e.a) name.append(Object.assign(document.createElement('span'), { className: 'search-alt', textContent: e.a }));
+	link.append(name);
 	if (e.t) link.append(Object.assign(document.createElement('small'), { textContent: e.t }));
 	return link;
 }
@@ -87,11 +117,20 @@ function initSearch(nav: HTMLElement) {
 	const empty = nav.querySelector<HTMLElement>('.wiki-search-empty');
 	if (!input || !list || !empty) return;
 	let entries: Indexed[] | null = null;
-	const load = () => loadIndex(input.dataset.index!).then(data => { entries = data; });
+	let failed = false;
+	const load = () => loadIndex(input.dataset.index!).then(data => { entries = data; failed = !data; });
 
 	const hide = () => { list.hidden = true; empty.hidden = true; input.setAttribute('aria-expanded', 'false'); };
 	const render = () => {
-		if (!input.value.trim() || !entries) return hide();
+		if (!input.value.trim()) return hide();
+		if (failed) {
+			hide();
+			note(empty, true, () => void load().then(render));
+			empty.hidden = false;
+			return;
+		}
+		if (!entries) return hide();
+		note(empty, false, render);
 		const hits = search(entries, input.value, 8);
 		list.replaceChildren(...hits.map((e, i) => {
 			const item = document.createElement('li');
@@ -131,7 +170,7 @@ function initPalette(nav: HTMLElement) {
 	const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 	document.querySelectorAll<HTMLElement>('[data-shortcut]').forEach(el => { el.textContent = mac ? '⌘K' : 'Ctrl K'; });
 
-	let hits: Entry[] = [];
+	let hits: Hit[] = [];
 	let active = 0;
 	let opener: HTMLElement | null = null;
 	const select = (i: number) => {
@@ -145,7 +184,7 @@ function initPalette(nav: HTMLElement) {
 		const query = input.value;
 		const entries = await loadIndex(url);
 		if (query !== input.value) return; // a newer keystroke is already rendering
-		hits = search(entries, query, 12);
+		hits = entries ? search(entries, query, 12) : [];
 		list.replaceChildren(...hits.map((e, i) => {
 			const item = document.createElement('li');
 			item.setAttribute('role', 'presentation');
@@ -155,6 +194,7 @@ function initPalette(nav: HTMLElement) {
 			item.append(link);
 			return item;
 		}));
+		note(empty, !entries, () => void render());
 		empty.hidden = !query.trim() || hits.length > 0;
 		input.setAttribute('aria-expanded', String(hits.length > 0));
 		select(0);

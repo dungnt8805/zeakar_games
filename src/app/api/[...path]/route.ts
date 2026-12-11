@@ -1,12 +1,9 @@
-import type { Env } from '@/server/api';
+import { handleApi } from '@/server/api';
+import { getEnv } from '@/server/env';
 
-// The player and Petit Planet API (src/server/api.ts), with the Worker's bindings from cloudflare:workers.
-async function handle(request: Request) {
-	const [{ env }, { handleApi }] = await Promise.all([
-		import(/* webpackIgnore: true */ /* @vite-ignore */ 'cloudflare:workers'),
-		import('@/server/api'),
-	]);
-	return handleApi(request, env as unknown as Env);
+// The player and Petit Planet API (src/server/api.ts).
+function handle(request: Request) {
+	return handleApi(request, getEnv());
 }
 
 export const dynamic = 'force-dynamic';

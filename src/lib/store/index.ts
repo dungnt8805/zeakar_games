@@ -1,13 +1,11 @@
 import type { Store } from './types';
 
 /**
- * The database the wiki reads: Cloudflare D1 (default, binding WIKI_DB) or Postgres with DB_DRIVER=pg and
- * DATABASE_URL. Both hold the same data (scripts/seed-d1.ts, scripts/seed.ts), so switching is a config change.
+ * The database the wiki reads: Postgres (db/schema.sql, loaded by scripts/seed.ts) at DATABASE_URL. Loaded lazily, so
+ * only the wiki routes pull in the driver.
  */
 let store: Promise<Store> | undefined;
 export function getStore(): Promise<Store> {
-	store ??= process.env.DB_DRIVER === 'pg'
-		? import('./pg').then(m => m.pgStore)
-		: import('./d1').then(m => m.d1Store);
+	store ??= import('./pg').then(m => m.pgStore);
 	return store;
 }

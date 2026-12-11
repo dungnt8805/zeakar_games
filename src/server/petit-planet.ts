@@ -7,7 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Locale } from '../site/i18n/ui';
 import { CROP_IDS, ITEM_IDS, isRewardKey, resolveReward, rewardOptions } from '../site/lib/petit-planet-market';
 import type { CodeView } from '../site/lib/petit-planet-codes';
-import { type Env, HttpError, base64url, currentPlayer, json, readJson, sha256 } from './api';
+import { type Env, HttpError, base64url, clientIp, currentPlayer, json, readJson, sha256 } from './api';
 
 const DAY = 86_400_000;
 const LOCALES: Locale[] = ['en', 'vi', 'zh', 'fr', 'th', 'ja', 'ko'];
@@ -160,7 +160,8 @@ async function voteCode(request: Request, env: Env, body: Record<string, unknown
 	if (!row) throw new HttpError(404, 'unknown_code');
 	const voter = await visitorHash(request, `vote:${code}`);
 	await env.DB.batch([
-		env.DB.prepare('INSERT OR REPLACE INTO pp_code_votes (code, voter_hash, vote, created_at) VALUES (?, ?, ?, ?)').bind(code, voter, vote, Date.now()),
+		env.DB.prepare('INSERT INTO pp_code_votes (code, voter_hash, vote, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (code, voter_hash) DO UPDATE SET vote = excluded.vote, created_at = excluded.created_at')
+			.bind(code, voter, vote, Date.now()),
 		env.DB.prepare(`UPDATE pp_codes SET works = (SELECT COUNT(*) FROM pp_code_votes WHERE code = ?1 AND vote = 'works'), broken = (SELECT COUNT(*) FROM pp_code_votes WHERE code = ?1 AND vote = 'broken') WHERE code = ?1`).bind(code),
 	]);
 	const counts = await env.DB.prepare('SELECT works, broken FROM pp_codes WHERE code = ?').bind(code).first<{ works: number; broken: number }>();
@@ -288,7 +289,7 @@ function readPrices(raw: unknown, field: 'crop' | 'item', valid: Set<string>, wi
 async function reportPlanet(request: Request, env: Env, body: Record<string, unknown>) {
 	const id = String(body.id ?? '');
 	const reporter = await visitorHash(request, `report:${id}`);
-	const res = await env.DB.prepare('INSERT OR IGNORE INTO pp_planet_reports (planet_id, reporter_hash, created_at) SELECT id, ?, ? FROM pp_planets WHERE id = ?').bind(reporter, Date.now(), id).run();
+	const res = await env.DB.prepare('INSERT INTO pp_planet_reports (planet_id, reporter_hash, created_at) SELECT id, ?, ?::bigint FROM pp_planets WHERE id = ? ON CONFLICT DO NOTHING').bind(reporter, Date.now(), id).run();
 	if (res.meta.changes) await env.DB.prepare('UPDATE pp_planets SET reports = reports + 1 WHERE id = ?').bind(id).run();
 	return json({ ok: true });
 }
@@ -334,7 +335,7 @@ async function scanSources(env: Env) {
 			for (const c of candidates.slice(0, 30)) {
 				if (known.has(c.code)) continue;
 				known.add(c.code);
-				await env.DB.prepare(`INSERT OR IGNORE INTO pp_codes (code, rewards, ends_at, ends_label, status, source, note, added_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, 'Found by the code bot', ?, ?)`)
+				await env.DB.prepare(`INSERT INTO pp_codes (code, rewards, ends_at, ends_label, status, source, note, added_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, 'Found by the code bot', ?, ?) ON CONFLICT DO NOTHING`)
 					.bind(c.code, JSON.stringify(c.rewards), c.endsAt, c.endsLabel, source.url, now, now).run();
 				found.push({ code: c.code, source: source.url });
 			}
@@ -461,14 +462,14 @@ async function notifyAdmins(env: Env, subject: string, text: string) {
 	if (!res.ok) console.error('mailjet failed', res.status, await res.text());
 }
 
-/** Separate budget from sign-in attempts, same binding. */
+/** Separate budget from sign-in attempts, same limiter. */
 async function limit(request: Request, env: Env) {
 	if (!env.AUTH_LIMIT) return;
-	const { success } = await env.AUTH_LIMIT.limit({ key: `pp:${request.headers.get('cf-connecting-ip') ?? 'local'}` });
+	const { success } = await env.AUTH_LIMIT.limit({ key: `pp:${clientIp(request)}` });
 	if (!success) throw new HttpError(429, 'too_many');
 }
 
-const visitorHash = (request: Request, scope: string) => sha256(`pp:${scope}:${request.headers.get('cf-connecting-ip') ?? 'local'}`);
+const visitorHash = (request: Request, scope: string) => sha256(`pp:${scope}:${clientIp(request)}`);
 
 function readCode(raw: unknown) {
 	const code = typeof raw === 'string' ? raw.replace(/\s+/g, '').toUpperCase() : '';

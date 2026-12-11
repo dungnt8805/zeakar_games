@@ -24,7 +24,7 @@ export function sitePaths() {
 	]);
 }
 
-/** The per-language sitemaps of a wiki (app/sitemap/[file]/route.ts serves them from D1). */
+/** The per-language sitemaps of a wiki (app/sitemap/[file]/route.ts serves them from Postgres). */
 export async function wikiSitemaps(wiki: string) {
 	const meta = await getWiki(wiki);
 	return (meta?.langs ?? []).map(lang => new URL(`/sitemap/${wiki}.${lang}.xml`, SITE).href);

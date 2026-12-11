@@ -1,4 +1,5 @@
 import { mediaUrl } from '@/lib/paths';
+import { wikisOn } from '@/lib/wikis-switch';
 import { headerText } from '@/site/i18n/header';
 import { chromeText, localizedPath, siteLang, type ChromeLocale } from '@/site/i18n/ui';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -10,8 +11,6 @@ import { ThemeSwitcher } from './ThemeSwitcher';
 export type WikiHeader = { name: string; href: string; sections: string; search: string };
 
 const STORE = 'https://play.google.com/store/apps/developer?id=Milaan';
-/** The wikis are switched off (worker-entry.ts answers 404 for them); flip to show the Wikis menu again. */
-const WIKIS_ON = false;
 
 // Pictures for the Wikis menu (the wikis' own home art, served from the media domain).
 const WIKI_ART = { 'petit-planet': '/media/petit-planet/ui/hero_planet.webp', gta6: '/media/gta6/people/jason-and-lucia/09.webp' };
@@ -50,6 +49,8 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 	];
 	const section = wiki ? 'wikis' : /^\/(play|games)\//.test(path) ? 'games' : null;
 	const about = `${sectionBase}#about`;
+	// The Wikis menu is hidden while the wikis are switched off (lib/wikis-switch).
+	const showWikis = wikisOn();
 
 	const wikiCard = (w: (typeof wikis)[number], className: string) => (
 		<a key={w.id} href={w.href} className={className} aria-current={wiki && path.startsWith(`/${w.id}/`) ? 'page' : undefined}>
@@ -87,8 +88,7 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 							))}
 						</div>
 					</details>
-					{/* The Wikis menu is hidden while the wikis are switched off (worker-entry.ts WIKIS_OFF). */}
-					{WIKIS_ON ? (
+					{showWikis ? (
 						<details className={`nav-menu${section === 'wikis' ? ' is-active' : ''}`}>
 							<summary>{h.wikis}<Caret /></summary>
 							<div className="nav-panel nav-panel--wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div>
@@ -130,8 +130,8 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 							<span><strong>{g.label}</strong><small>{g.desc}</small></span>
 						</a>
 					))}
-					{WIKIS_ON ? <p className="mobile-menu-label">{h.wikis}</p> : null}
-					{WIKIS_ON ? <div className="mobile-wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div> : null}
+					{showWikis ? <p className="mobile-menu-label">{h.wikis}</p> : null}
+					{showWikis ? <div className="mobile-wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div> : null}
 					<div className="mobile-menu-foot">
 						<a href={about} className="mobile-menu-about">{t.about}</a>
 						<a href={STORE} target="_blank" rel="noopener noreferrer" className="header-store header-store--block"><PlayMark /><span>Google Play</span></a>
