@@ -6,9 +6,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 ARG GOOGLE_SITE_VERIFICATION
-# WIKIS=on shows the Wikis menu on the prerendered site pages; the server needs WIKIS=on at run time as well.
-ARG WIKIS
-ENV NEXT_TELEMETRY_DISABLED=1 GOOGLE_SITE_VERIFICATION=$GOOGLE_SITE_VERIFICATION WIKIS=$WIKIS
+ENV NEXT_TELEMETRY_DISABLED=1 GOOGLE_SITE_VERIFICATION=$GOOGLE_SITE_VERIFICATION
 RUN npm run build
 
 FROM node:24-alpine

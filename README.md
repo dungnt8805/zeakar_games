@@ -5,11 +5,6 @@ Planet's live data (`db/players.sql`), and the game wikis (`db/schema.sql`). Eng
 also has Vietnamese (`/vi/`), Simplified Chinese (`/zh/`), French (`/fr/`), Thai (`/th/`), Japanese (`/ja/`) and Korean
 (`/ko/`). The GTA 6 wiki adds de, es, es-mx, pt-br, it, pl, ru and zh-hant. `/en/…` redirects to the unprefixed URL.
 
-The wikis are switched off (`src/lib/wikis-switch.ts`): their pages, sitemaps and the Petit Planet API answer 404, the
-header has no Wikis menu and `/sitemap.xml` lists the site pages only. `WIKIS=on` in the environment serves them; set it
-for `npm run build` too, since the prerendered site pages carry the header. `src/proxy.ts` lists what else to do
-before switching them on in production.
-
 ```
 src/app/[lang]/(site)/        site pages: home, games, play (arcade), policies, profile, admin
 src/app/[lang]/[wiki]/        the game wikis (gta6, petit-planet), rendered from Postgres; petit-planet/{codes,greenmarket,glenns-goods} are live pages
@@ -18,7 +13,7 @@ src/app/{robots.txt,llms.txt,sitemap.xml,…}/   root files; /sitemap/<wiki>.<la
 src/components/, src/site/    components, data, i18n, browser scripts (site/client), styles
 src/lib/store/                the wiki's reads (Postgres)
 src/server/                   the API, its Postgres access (db.ts) and environment (env.ts)
-src/proxy.ts                  language prefixes, trailing slashes, www redirect, playable folders, legacy policy files, WIKIS_OFF
+src/proxy.ts                  language prefixes, trailing slashes, www redirect, playable folders, legacy policy files
 data/<wiki>/                  wiki content as structured JSON, the source of truth (docs/DATA.md)
 db/                           Postgres schemas: schema.sql (wikis), players.sql (players, Petit Planet)
 public/, legacy/              static files, including the hash-locked original policies
@@ -39,8 +34,8 @@ Check a production build locally:
 
 ```sh
 npm run build                         # needs no database
-npm run start                         # http://localhost:3000 (WIKIS=on npm run start to serve the wikis)
-npm run verify -- http://localhost:3000             # add --wikis when started with WIKIS=on
+npm run start                         # http://localhost:3000
+npm run verify -- http://localhost:3000             # needs the seeded wikis
 npm run typecheck && npm run lint
 ```
 
@@ -73,12 +68,11 @@ Environment:
 | `REVALIDATE_TOKEN` | lets `npm run db:seed -- --revalidate` purge cached wiki pages |
 | `MEDIA_ORIGIN` | wiki images and fonts (default `https://media.lamian.dev`) |
 | `GOOGLE_SITE_VERIFICATION` | Search Console tag, read at build time |
-| `WIKIS` | `on` serves the switched-off wikis (build and run time) |
 
 Before the first start on a new database: `npm run db:players` (with `-- --import <dir>` to bring over the accounts
 and Petit Planet data exported from the old Cloudflare D1 `lamian-players`; scripts/db-players.ts has the export
 command) and `npm run db:seed`. Or load everything at once from a file made by `npm run db:export`:
-`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f release/lamian-db.sql` (it replaces the wikis and keeps existing player rows). The Petit Planet code bot (`runScheduled` in src/server/api.ts) is off with the wikis.
+`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f release/lamian-db.sql` (it replaces the wikis and keeps existing player rows). The Petit Planet code bot (`runScheduled` in src/server/api.ts) is not scheduled yet.
 
 GitHub Actions (`.github/workflows/ci.yml`) type-checks, lints, validates the wiki data, builds and verifies every push
 and pull request; it does not deploy. `.github/workflows/deploy.yml` deploys every push to `master`: it builds the image

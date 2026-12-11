@@ -1,5 +1,4 @@
 import { mediaUrl } from '@/lib/paths';
-import { wikisOn } from '@/lib/wikis-switch';
 import { headerText } from '@/site/i18n/header';
 import { chromeText, localizedPath, siteLang, type ChromeLocale } from '@/site/i18n/ui';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -49,8 +48,6 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 	];
 	const section = wiki ? 'wikis' : /^\/(play|games)\//.test(path) ? 'games' : null;
 	const about = `${sectionBase}#about`;
-	// The Wikis menu is hidden while the wikis are switched off (lib/wikis-switch).
-	const showWikis = wikisOn();
 
 	const wikiCard = (w: (typeof wikis)[number], className: string) => (
 		<a key={w.id} href={w.href} className={className} aria-current={wiki && path.startsWith(`/${w.id}/`) ? 'page' : undefined}>
@@ -88,12 +85,10 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 							))}
 						</div>
 					</details>
-					{showWikis ? (
-						<details className={`nav-menu${section === 'wikis' ? ' is-active' : ''}`}>
-							<summary>{h.wikis}<Caret /></summary>
-							<div className="nav-panel nav-panel--wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div>
-						</details>
-					) : null}
+					<details className={`nav-menu${section === 'wikis' ? ' is-active' : ''}`}>
+						<summary>{h.wikis}<Caret /></summary>
+						<div className="nav-panel nav-panel--wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div>
+					</details>
 					<a href={about} className="nav-link">{t.about}</a>
 				</nav>
 
@@ -130,8 +125,8 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 							<span><strong>{g.label}</strong><small>{g.desc}</small></span>
 						</a>
 					))}
-					{showWikis ? <p className="mobile-menu-label">{h.wikis}</p> : null}
-					{showWikis ? <div className="mobile-wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div> : null}
+					<p className="mobile-menu-label">{h.wikis}</p>
+					<div className="mobile-wikis">{wikis.map(w => wikiCard(w, 'nav-wiki'))}</div>
 					<div className="mobile-menu-foot">
 						<a href={about} className="mobile-menu-about">{t.about}</a>
 						<a href={STORE} target="_blank" rel="noopener noreferrer" className="header-store header-store--block"><PlayMark /><span>Google Play</span></a>
