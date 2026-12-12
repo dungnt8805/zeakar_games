@@ -1,7 +1,7 @@
 import type { WikiMeta } from './wiki';
 
 export const DEFAULT_LANG = 'en';
-export const WIKIS = ['gta6', 'petit-planet'];
+export const WIKIS = ['gta6', 'petit-planet', 'ananta', 'nexus-anima'];
 // Every language any wiki has; each wiki's own list is wikis.langs.
 export const LANGS = ['en', 'de', 'es', 'es-mx', 'fr', 'it', 'ja', 'ko', 'pl', 'pt-br', 'ru', 'th', 'vi', 'zh', 'zh-hant'];
 export const HTML_LANG: Record<string, string> = { 'es-mx': 'es-MX', 'pt-br': 'pt-BR', zh: 'zh-Hans', 'zh-hant': 'zh-Hant' };

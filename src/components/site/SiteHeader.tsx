@@ -12,7 +12,12 @@ export type WikiHeader = { name: string; href: string; sections: string; search:
 const STORE = 'https://play.google.com/store/apps/developer?id=Milaan';
 
 // Pictures for the Wikis menu (the wikis' own home art, served from the media domain).
-const WIKI_ART = { 'petit-planet': '/media/petit-planet/ui/hero_planet.webp', gta6: '/media/gta6/people/jason-and-lucia/09.webp' };
+const WIKI_ART = {
+	'petit-planet': '/media/petit-planet/ui/hero_planet.webp',
+	gta6: '/media/gta6/people/jason-and-lucia/09.webp',
+	ananta: '/media/ananta/ui/menu.webp',
+	'nexus-anima': '/media/nexus-anima/ui/menu.webp',
+};
 
 const Caret = () => <svg className="nav-caret" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" /></svg>;
 const ICONS = {
@@ -45,6 +50,8 @@ export function SiteHeader({ lang = 'en', path, locales, wiki }: { lang?: Chrome
 	const wikis = [
 		{ id: 'petit-planet', href: localizedPath(site, '/petit-planet/'), label: 'Petit Planet', desc: h.ppDesc, art: mediaUrl(WIKI_ART['petit-planet']) },
 		{ id: 'gta6', href: localizedPath(lang, '/gta6/'), label: 'GTA 6', desc: h.gtaDesc, art: mediaUrl(WIKI_ART.gta6) },
+		{ id: 'ananta', href: localizedPath(site, '/ananta/'), label: 'Ananta', desc: h.anantaDesc, art: mediaUrl(WIKI_ART.ananta) },
+		{ id: 'nexus-anima', href: localizedPath(site, '/nexus-anima/'), label: 'Honkai: Nexus Anima', desc: h.nexusAnimaDesc, art: mediaUrl(WIKI_ART['nexus-anima']) },
 	];
 	const section = wiki ? 'wikis' : /^\/(play|games)\//.test(path) ? 'games' : null;
 	const about = `${sectionBase}#about`;
