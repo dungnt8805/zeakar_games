@@ -1,6 +1,6 @@
 # Wiki data: structured JSON → Postgres → Next.js
 
-The wikis (`gta6`, `petit-planet`) are stored as **structured data**, not page HTML.
+The wikis (`gta6`, `petit-planet`, `ananta`, `nexus-anima`) are stored as **structured data**, not page HTML.
 `data/<wiki>/` is the source of truth and is committed. `npm run db:seed` loads it into Postgres (`db/schema.sql`,
 see [Postgres](#postgres-dbschemasql)), and the site renders every wiki page from the
 database only.

@@ -9,6 +9,12 @@ import GTA6_TYPES from '../../../data/gta6/texts/en/_types.json';
 import PP from '../../../data/petit-planet/wiki.json';
 import PP_PAGES from '../../../data/petit-planet/texts/en/page.json';
 import PP_TYPES from '../../../data/petit-planet/texts/en/_types.json';
+import ANANTA from '../../../data/ananta/wiki.json';
+import ANANTA_PAGES from '../../../data/ananta/texts/en/page.json';
+import ANANTA_TYPES from '../../../data/ananta/texts/en/_types.json';
+import NA from '../../../data/nexus-anima/wiki.json';
+import NA_PAGES from '../../../data/nexus-anima/texts/en/page.json';
+import NA_TYPES from '../../../data/nexus-anima/texts/en/_types.json';
 
 // llms.txt (https://llmstxt.org): a Markdown map of the site for language models, built from the same data as the pages.
 const en = MESSAGES.en;
@@ -32,6 +38,8 @@ type WikiText = Record<string, { name: string; description?: string }>;
 const WIKIS = [
 	{ wiki: GTA6, pages: GTA6_PAGES as WikiText, types: GTA6_TYPES as WikiText },
 	{ wiki: PP, pages: PP_PAGES as WikiText, types: PP_TYPES as WikiText },
+	{ wiki: ANANTA, pages: ANANTA_PAGES as WikiText, types: ANANTA_TYPES as WikiText },
+	{ wiki: NA, pages: NA_PAGES as WikiText, types: NA_TYPES as WikiText },
 ];
 
 /** Each wiki's home and section hubs (the first type of each path; category types share their hub's path), in English. */

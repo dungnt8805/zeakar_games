@@ -130,7 +130,7 @@ let wikiUrls = 0;
 await check(async () => {
 	const parts = locs(await text('/sitemap.xml'));
 	assert.equal(parts[0], `${SITE}/sitemap-site.xml`, 'Sitemap index must start with the site pages');
-	for (const wiki of ['gta6', 'petit-planet']) {
+	for (const wiki of ['gta6', 'petit-planet', 'ananta', 'nexus-anima']) {
 		assert(parts.some(p => p.startsWith(`${SITE}/sitemap/${wiki}.`)), `Sitemap index must list ${wiki}`);
 	}
 	await pool(parts.slice(1), async part => {
@@ -239,8 +239,8 @@ await check(async () => {
 		assert(llmsFull.includes(`URL: ${SITE}${route}\n`), `llms-full.txt is missing ${route}`);
 	}
 	// Each wiki's home and section hubs are listed, and every wiki link answers 200.
-	const wikiLinks = [...llms.matchAll(/\]\((https:\/\/lamian\.dev\/(?:gta6|petit-planet)\/[^)]*)\)/g)].map(m => m[1]);
-	for (const wiki of ['gta6', 'petit-planet']) assert(wikiLinks.includes(`${SITE}/${wiki}/`), `llms.txt is missing the ${wiki} wiki`);
+	const wikiLinks = [...llms.matchAll(/\]\((https:\/\/lamian\.dev\/(?:gta6|petit-planet|ananta|nexus-anima)\/[^)]*)\)/g)].map(m => m[1]);
+	for (const wiki of ['gta6', 'petit-planet', 'ananta', 'nexus-anima']) assert(wikiLinks.includes(`${SITE}/${wiki}/`), `llms.txt is missing the ${wiki} wiki`);
 	await pool(wikiLinks, link => get(new URL(link).pathname), 4);
 });
 

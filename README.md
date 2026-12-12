@@ -7,7 +7,7 @@ also has Vietnamese (`/vi/`), Simplified Chinese (`/zh/`), French (`/fr/`), Thai
 
 ```
 src/app/[lang]/(site)/        site pages: home, games, play (arcade), policies, profile, admin
-src/app/[lang]/[wiki]/        the game wikis (gta6, petit-planet), rendered from Postgres; petit-planet/{codes,greenmarket,glenns-goods} are live pages
+src/app/[lang]/[wiki]/        the game wikis (gta6, petit-planet, ananta, nexus-anima), rendered from Postgres; petit-planet/{codes,greenmarket,glenns-goods} are live pages
 src/app/api/[...path]/        player accounts, saves, scores, Petit Planet API (src/server/)
 src/app/{robots.txt,llms.txt,sitemap.xml,…}/   root files; /sitemap/<wiki>.<lang>.xml for the wikis
 src/components/, src/site/    components, data, i18n, browser scripts (site/client), styles

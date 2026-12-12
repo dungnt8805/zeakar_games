@@ -6,7 +6,7 @@
 export const WIKI_MEDIA_ORIGIN = 'https://media.lamian.dev';
 
 // Site-relative, or absolute on the site (og:image).
-const WIKI_MEDIA_PATH = /(["'`(\s,=])(?:https:\/\/lamian\.dev)?\/((?:media|fonts)\/(?:petit-planet|gta6)\/)/g;
+const WIKI_MEDIA_PATH = /(["'`(\s,=])(?:https:\/\/lamian\.dev)?\/((?:media|fonts)\/(?:petit-planet|gta6|ananta|nexus-anima)\/)/g;
 
 /**
  * @param {string} text HTML, CSS or JS
