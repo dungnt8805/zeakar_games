@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Snapshot the public Google Play icon/screenshots for the existing catalog.
+"""Snapshot the public Google Play icon/screenshots for every game in src/site/data/games.ts.
 
 Requires Python 3 and curl. Run from any directory. Optional --page-cache /tmp
 uses already fetched lamian-play-<game>-<locale>.html files for this run.
@@ -30,14 +30,18 @@ class Listing(HTMLParser):
         attrs = dict(attrs)
         if tag == 'a' and attrs.get('href'):
             link = urlparse(attrs['href'])
-            if link.hostname == 'game.lamian.dev' and any(part in link.path for part in ['priv', 'policy']):
+            if link.hostname in ('game.lamian.dev', 'lamian.dev') and any(part in link.path for part in ['priv', 'policy']):
                 self.privacy_url = attrs['href']
         if tag == 'meta' and attrs.get('property') == 'og:image':
             self.icon = attrs.get('content')
         if tag == 'meta' and attrs.get('property') == 'og:title':
             self.title = attrs.get('content')
-        if tag == 'img' and 'data-screenshot-index' in attrs:
-            self.screenshots[int(attrs['data-screenshot-index'])] = attrs['src']
+        # Screenshots are list items carrying an ssk attribute; the first image inside each is the screenshot.
+        if 'play-lh.googleusercontent.com' in (attrs.get('ssk') or ''):
+            self.pending = len(self.screenshots)
+        if tag == 'img' and getattr(self, 'pending', None) is not None:
+            self.screenshots[self.pending] = attrs['src']
+            self.pending = None
 
 def curl(url):
     return subprocess.check_output(['curl', '-sSL', '--fail', '--retry', '2', '--max-time', '45', url])
@@ -59,7 +63,7 @@ def main():
     options = args.parse_args()
     source = (ROOT / 'src/site/data/games.ts').read_text()
     apps = re.findall(r"id: '([^']+)',\s+privacyUrl:.*?googlePlayUrl: '([^']+)'", source, re.S)
-    if len(apps) != 7: raise ValueError('Expected the existing 7-game catalog')
+    if not apps: raise ValueError('No games found in src/site/data/games.ts')
     listings = []
     for game, app_url in apps:
         for locale in ['vi', 'en']:

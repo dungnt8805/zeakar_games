@@ -120,6 +120,7 @@ export function llmsFull(site: URL) {
 			'',
 			`URL: ${url(localizedGamePath('en', game.id))}`,
 			`Google Play: ${game.googlePlayUrl}`,
+			...(/\/id\d+/.test(game.appStoreUrl) ? [`App Store: ${game.appStoreUrl}`] : []),
 			`Genre: ${game.categoryLabel}`,
 			`Privacy policy: ${game.privacyUrl}`,
 			'',

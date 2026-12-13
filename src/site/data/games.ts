@@ -2,6 +2,7 @@ import type { Locale } from '../i18n/ui';
 import GAME_MEDIA from './game-media.json';
 import GAME_TEXT from '../i18n/game-texts.json';
 import { UI_TRANSLATIONS } from '../i18n/ui';
+import PRIVACY from './privacy-translations.json';
 
 export interface Game {
 	id: string;
@@ -11,7 +12,8 @@ export interface Game {
 	longDescription: string;
 	category: 'Arcade' | 'Puzzle' | 'Brain' | 'Casual' | 'Shooter';
 	categoryLabel: string;
-	rating: number;
+	/** null until the store listing has enough ratings to show one. */
+	rating: number | null;
 	reviewsCount: string;
 	downloads: string;
 	ageRating: string;
@@ -22,16 +24,18 @@ export interface Game {
 	screenshots: string[];
 	features: string[];
 	privacyUrl: string;
+	/** Whether the privacy policy has translated pages under /policies/<id>/; newer games only link to the original. */
+	policyPage: boolean;
 	googlePlayUrl: string;
 	appStoreUrl: string;
 	releaseDate: string;
-	size: string;
+	size: string | null;
 }
 
 interface RawGame {
 	id: keyof typeof GAME_MEDIA;
 	category: 'Arcade' | 'Puzzle' | 'Brain' | 'Casual' | 'Shooter';
-	rating: number;
+	rating: number | null;
 	downloads: string;
 	ageRating: string;
 	featured: boolean;
@@ -39,7 +43,7 @@ interface RawGame {
 	googlePlayUrl: string;
 	appStoreUrl: string;
 	releaseDate: string;
-	size: string;
+	size: string | null;
 	vi: {
 		title: string;
 		tagline: string;
@@ -72,7 +76,7 @@ const RAW_GAMES: RawGame[] = [
 		ageRating: '3+',
 		featured: true,
 		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.games.asterstrike',
-		appStoreUrl: 'https://apps.apple.com',
+		appStoreUrl: 'https://apps.apple.com/us/app/aster-strike-galaxy-shooter/id6844327600',
 		releaseDate: '2024',
 		size: '65 MB',
 		vi: {
@@ -166,7 +170,7 @@ const RAW_GAMES: RawGame[] = [
 		ageRating: '3+',
 		featured: true,
 		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.games.grillpop',
-		appStoreUrl: 'https://apps.apple.com',
+		appStoreUrl: 'https://apps.apple.com/us/app/foodie-grill-pop/id6844409334',
 		releaseDate: '2024',
 		size: '72 MB',
 		vi: {
@@ -213,7 +217,7 @@ const RAW_GAMES: RawGame[] = [
 		ageRating: '3+',
 		featured: false,
 		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.games.tilematchpuzzle',
-		appStoreUrl: 'https://apps.apple.com',
+		appStoreUrl: 'https://apps.apple.com/us/app/mochi-tiles-triple-match/id6844567183',
 		releaseDate: '2024',
 		size: '56 MB',
 		vi: {
@@ -391,6 +395,335 @@ const RAW_GAMES: RawGame[] = [
 				'Eye-friendly Dark Mode built for hours of relaxing focus'
 			]
 		}
+	},
+	{
+		id: 'bubble-shooter',
+		privacyUrl: 'https://lamian.dev/bubble-shooter-privacy.html',
+		category: 'Casual',
+		rating: null,
+		downloads: '10+',
+		ageRating: '3+',
+		featured: false,
+		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.games.bubbleshooter',
+		appStoreUrl: 'https://apps.apple.com',
+		releaseDate: '2026',
+		size: null,
+		vi: {
+			title: 'Bắn Bóng: Bubble Shooter',
+			tagline: 'Ngắm, bắn và làm nổ bóng – game bắn bóng cổ điển thư giãn',
+			description:
+				'Ghép từ 3 bóng cùng màu để làm nổ, phá điểm treo để cả cụm bóng rơi và dọn sạch bàn trước khi hết lượt bắn. Chơi offline mọi lúc.',
+			longDescription:
+				'Bubble Shooter là trò chơi bắn bóng cổ điển, dễ chơi nhưng khó cưỡng:\n\n• Kéo để ngắm, thả tay để bắn: ghép từ 3 bóng cùng màu trở lên để làm nổ.\n• Hàng nghìn màn chơi với độ khó tăng dần, đạt tối đa 3 sao mỗi màn.\n• Chế độ Vô tận, thử thách hằng ngày và huy hiệu sưu tầm.\n• Chơi offline, không quảng cáo, không mua trong ứng dụng.',
+			categoryLabel: 'Bắn bóng',
+			reviewsCount: 'Mới ra mắt',
+			badge: '🫧 Mới',
+			features: [
+				'Hàng nghìn màn chơi, tối đa 3 sao mỗi màn',
+				'Chế độ Vô tận và thử thách hằng ngày',
+				'Bóng bóng bẩy với nhiều giao diện đẹp mắt',
+				'Không quảng cáo, không mua trong ứng dụng'
+			]
+		},
+		en: {
+			title: 'Bubble Shooter: Pop & Match',
+			tagline: 'Aim, shoot and pop – a classic, relaxing bubble puzzle',
+			description:
+				'Match 3 or more bubbles of the same color, cut the bubbles holding a cluster to drop them all, and clear the board before you run out of shots. Plays offline.',
+			longDescription:
+				'Bubble Shooter is a classic bubble puzzle that is easy to learn and satisfying to master:\n\n• Drag to aim, release to shoot: match 3 or more bubbles of the same color to pop them.\n• Thousands of levels with a smooth difficulty curve and up to 3 stars on each.\n• Endless mode, a daily challenge and collectible badges.\n• Plays offline, with no ads and no in-app purchases.',
+			categoryLabel: 'Bubble Shooter',
+			reviewsCount: 'New release',
+			badge: '🫧 New',
+			features: [
+				'Thousands of levels with up to 3 stars each',
+				'Endless mode and a daily challenge',
+				'Glossy bubbles and themes',
+				'No ads and no in-app purchases'
+			]
+		}
+	},
+	{
+		id: 'chess-kingdom',
+		privacyUrl: 'https://lamian.dev/chess-privacy.html',
+		category: 'Brain',
+		rating: null,
+		downloads: '5+',
+		ageRating: '3+',
+		featured: false,
+		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.games.chessboard',
+		appStoreUrl: 'https://apps.apple.com',
+		releaseDate: '2026',
+		size: null,
+		vi: {
+			title: 'Chess Kingdom: Cờ Vua 3D',
+			tagline: 'Cờ vua 3D tươi sáng: đấu máy, giải câu đố và học cờ từng bước',
+			description:
+				'Đấu với 5 đối thủ máy từ người mới đến chuyên gia, giải 700 câu đố từ Lichess, học 42 bài cờ hoặc chơi hai người trên một máy.',
+			longDescription:
+				'Chess Kingdom là game cờ vua 3D ấm áp, chơi chỉ bằng một ngón tay:\n\n• Đấu với máy: 5 đối thủ có tính cách riêng (Sprout, Fern, Juniper, Oak, Cedar), có gợi ý, đi lại và chấm độ chính xác sau mỗi ván.\n• Câu đố: 700 câu đố từ cơ sở dữ liệu mở của Lichess, câu đố mỗi ngày và 13 chủ đề chiến thuật.\n• Học cờ: 42 bài học trong 6 chương với bài tập ngay trên bàn cờ.\n• Chơi với bạn: hai người một máy, có đồng hồ cờ và 10 giao diện bàn cờ.',
+			categoryLabel: 'Cờ vua',
+			reviewsCount: 'Mới ra mắt',
+			badge: '♟ Mới',
+			features: [
+				'5 đối thủ máy từ người mới đến chuyên gia',
+				'700 câu đố Lichess và câu đố mỗi ngày',
+				'42 bài học cờ có bài tập tương tác',
+				'Chơi hai người trên một máy, có đồng hồ cờ'
+			]
+		},
+		en: {
+			title: 'Chess Kingdom: 3D Chess',
+			tagline: 'Bright 3D chess: play the computer, solve puzzles, learn step by step',
+			description:
+				'Play 5 computer opponents from beginner to expert, solve 700 puzzles from Lichess, follow 42 lessons or play a friend on one device.',
+			longDescription:
+				'Chess Kingdom is a warm 3D chess game you play with one finger:\n\n• Play the computer: 5 opponents with their own personalities (Sprout, Fern, Juniper, Oak, Cedar), with hints, takebacks and an accuracy score after every game.\n• Puzzles: 700 puzzles from the open Lichess database, a daily puzzle and 13 tactical themes.\n• Learn chess: 42 lessons in 6 chapters with exercises right on the board.\n• Play a friend: two players on one device, with a chess clock and 10 board themes.',
+			categoryLabel: 'Chess',
+			reviewsCount: 'New release',
+			badge: '♟ New',
+			features: [
+				'5 computer opponents from beginner to expert',
+				'700 Lichess puzzles and a daily puzzle',
+				'42 interactive chess lessons',
+				'Two-player mode on one device with a chess clock'
+			]
+		}
+	},
+	{
+		id: 'chinese-chess',
+		privacyUrl: 'https://lamian.dev/chinese-chess-privacy.html',
+		category: 'Brain',
+		rating: null,
+		downloads: '5+',
+		ageRating: '3+',
+		featured: false,
+		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.games.chinesechess',
+		appStoreUrl: 'https://apps.apple.com',
+		releaseDate: '2026',
+		size: null,
+		vi: {
+			title: 'Cờ Tướng 3D: Đấu Trí Cùng Máy',
+			tagline: 'Cờ Tướng trên bàn cờ 3D đẹp mắt – đấu máy mọi lúc, không cần mạng',
+			description:
+				'Đấu máy với 4 cấp độ từ Dễ đến Đại sư, giải cờ thế chiếu bí và xem lại ván đấu từng nước. Đầy đủ luật Cờ Tướng, chơi offline.',
+			longDescription:
+				'Cờ Tướng (象棋) trên bàn cờ 3D với quân trượt êm và âm thanh chân thực:\n\n• Đấu với máy: 4 cấp độ Dễ, Trung bình, Khó và Đại sư, có gợi ý, đi lại và thanh đánh giá thế cờ.\n• Cờ thế: 14 bài chiếu bí trong 1, 2 hoặc 3 nước đã được kiểm chứng.\n• Đầy đủ luật: lộ mặt tướng, cản chân mã, cản mắt tượng, chiếu dai, đuổi dai và luật 60 nước được xử lý tự động.\n• Xem lại ván, thống kê thắng thua và 5 giao diện bàn cờ.',
+			categoryLabel: 'Cờ Tướng',
+			reviewsCount: 'Mới ra mắt',
+			badge: '♜ Mới',
+			features: [
+				'4 cấp độ máy từ Dễ đến Đại sư',
+				'14 bài cờ thế chiếu bí',
+				'Đầy đủ luật Cờ Tướng, xử lý chiếu dai tự động',
+				'Xem lại ván đấu và 5 giao diện bàn cờ'
+			]
+		},
+		en: {
+			title: 'Chinese Chess Kingdom: Xiangqi',
+			tagline: 'Xiangqi on a beautiful 3D board – play the computer anytime, offline',
+			description:
+				'Play the computer on 4 levels from Easy to Master, solve checkmate puzzles and review your games move by move. Full Xiangqi rules, plays offline.',
+			longDescription:
+				'Xiangqi (Chinese chess, 象棋) on a 3D board with gliding pieces and satisfying sounds:\n\n• Play the computer: Easy, Medium, Hard and Master, with hints, undo and an evaluation bar.\n• Checkmate puzzles: 14 hand-checked mates in 1, 2 or 3 moves.\n• Full rules: flying general, horse and elephant blocking, cannon screens, perpetual check and chase, and the 60-move rule are judged automatically.\n• Game review, statistics for every level and 5 board themes.',
+			categoryLabel: 'Xiangqi',
+			reviewsCount: 'New release',
+			badge: '♜ New',
+			features: [
+				'4 computer levels from Easy to Master',
+				'14 checkmate puzzles',
+				'Full Xiangqi rules, judged automatically',
+				'Move-by-move game review and 5 board themes'
+			]
+		}
+	},
+	{
+		id: 'jigsaw-kids',
+		privacyUrl: 'https://lamian.dev/jigsaw-puzzle-kids-privacy.html',
+		category: 'Puzzle',
+		rating: null,
+		downloads: '1+',
+		ageRating: '3+',
+		featured: false,
+		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.games.jigsawkids',
+		appStoreUrl: 'https://apps.apple.com',
+		releaseDate: '2026',
+		size: null,
+		vi: {
+			title: 'Jigsaw Đảo Mây - Xếp hình bé',
+			tagline: 'Cùng Bé Mây ghép những bức tranh xếp hình đáng yêu',
+			description:
+				'Hơn 800 tranh vẽ tay cho bé 3–8 tuổi, mảnh to dễ kéo thả, có khu vực phụ huynh. Không quảng cáo, không mua trong ứng dụng, chơi offline.',
+			longDescription:
+				'Jigsaw Đảo Mây giúp bé mầm non và tiểu học rèn quan sát, kiên nhẫn và khéo tay:\n\n• Hơn 800 tranh vẽ tay: động vật, thiên nhiên, xe cộ, Việt Nam, cổ tích, học đếm, màu sắc.\n• Hai nhóm tuổi: 3–5 tuổi (4–12 mảnh) và 6–8 tuổi (12–36 mảnh).\n• Cốt truyện nhiều chương, thử thách mỗi ngày, trò Ghép bóng và sưu tầm sticker.\n• Khu vực phụ huynh: chọn số mảnh, gợi ý tự động, hút mảnh và giới hạn thời gian chơi.',
+			categoryLabel: 'Xếp hình cho bé',
+			reviewsCount: 'Mới ra mắt',
+			badge: '🧩 Cho bé',
+			features: [
+				'Hơn 800 tranh vẽ tay nhiều chủ đề',
+				'Hai nhóm tuổi 3–5 và 6–8, mảnh to dễ kéo',
+				'Khu vực phụ huynh và giới hạn thời gian chơi',
+				'Không quảng cáo, không thu thập dữ liệu'
+			]
+		},
+		en: {
+			title: 'Little Cloud Jigsaw for Kids',
+			tagline: 'Join Little Cloud and put together adorable jigsaw puzzles',
+			description:
+				'800+ hand-drawn pictures for kids aged 3–8, with big easy-to-drag pieces and a parents area. No ads, no in-app purchases, plays offline.',
+			longDescription:
+				'Little Cloud Jigsaw helps preschool and early-school kids practice observation, patience and fine motor skills:\n\n• 800+ hand-drawn pictures: animals, nature, vehicles, fairy tales, counting and colors.\n• Two age groups: 3–5 (4–12 pieces) and 6–8 (12–36 pieces).\n• Story chapters, a daily challenge, a shape matching game and a sticker collection.\n• Parents area: piece count, auto hints, magnet pieces and a daily play-time limit.',
+			categoryLabel: 'Kids Jigsaw',
+			reviewsCount: 'New release',
+			badge: '🧩 For Kids',
+			features: [
+				'800+ hand-drawn pictures in many themes',
+				'Two age groups, 3–5 and 6–8, with big pieces',
+				'Parents area with a daily play-time limit',
+				'No ads, no in-app purchases, no data collection'
+			]
+		}
+	},
+	{
+		id: 'million-quest',
+		privacyUrl: 'https://lamian.dev/millionaires-privacy.html',
+		category: 'Brain',
+		rating: null,
+		downloads: '10+',
+		ageRating: '3+',
+		featured: false,
+		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.games.millionaires',
+		appStoreUrl: 'https://apps.apple.com',
+		releaseDate: '2026',
+		size: null,
+		vi: {
+			title: 'Million Quest: Đố vui',
+			tagline: 'Trả lời đúng 15 câu liên tiếp để leo lên 1.000.000 $',
+			description:
+				'Trò chơi đố vui trắc nghiệm với thang tiền thưởng, mốc an toàn và bốn quyền trợ giúp. Khoảng 770 câu hỏi mỗi ngôn ngữ, chơi offline.',
+			longDescription:
+				'Million Quest có một mục tiêu rõ ràng: trả lời đúng 15 câu trắc nghiệm liên tiếp và leo từ 100 $ lên 1.000.000 $:\n\n• Mốc an toàn ở câu 5 và câu 10, có thể dừng cuộc chơi để giữ tiền thưởng.\n• Bốn quyền trợ giúp: 50:50, hỏi ý kiến khán giả, gọi chuyên gia và đổi câu hỏi.\n• Câu hỏi Thế giới, câu hỏi về một trong 48 quốc gia hoặc kết hợp cả hai.\n• 20 ngôn ngữ, chơi offline.',
+			categoryLabel: 'Đố vui',
+			reviewsCount: 'Mới ra mắt',
+			badge: '💰 Mới',
+			features: [
+				'15 câu hỏi leo thang tiền thưởng tới 1.000.000 $',
+				'Bốn quyền trợ giúp và mốc an toàn',
+				'Câu hỏi về 48 quốc gia',
+				'20 ngôn ngữ, chơi offline'
+			]
+		},
+		en: {
+			title: 'Million Quest: Trivia Quiz',
+			tagline: 'Answer 15 questions in a row and climb to $1,000,000',
+			description:
+				'A multiple-choice quiz with a prize ladder, safe levels and four lifelines. Around 770 questions per language, plays offline.',
+			longDescription:
+				'Million Quest has one simple goal: answer 15 multiple-choice questions in a row and climb the prize ladder from $100 to $1,000,000:\n\n• Safe levels at questions 5 and 10, and you can walk away with what you have won.\n• Four lifelines: 50:50, Ask the Audience, Call an Expert and Swap Question.\n• World questions, questions about one of 48 countries, or a mix of both.\n• 20 languages, plays offline.',
+			categoryLabel: 'Trivia Quiz',
+			reviewsCount: 'New release',
+			badge: '💰 New',
+			features: [
+				'15 questions up a prize ladder to $1,000,000',
+				'Four lifelines and two safe levels',
+				'Local questions about 48 countries',
+				'20 languages, plays offline'
+			]
+		}
+	},
+	{
+		id: 'quizland',
+		privacyUrl: 'https://lamian.dev/quizland-privacy.html',
+		category: 'Brain',
+		rating: null,
+		downloads: '1+',
+		ageRating: '10+',
+		featured: false,
+		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.apps.quiz_land',
+		appStoreUrl: 'https://apps.apple.com',
+		releaseDate: '2026',
+		size: null,
+		vi: {
+			title: 'QuizLand: Đố Vui Mê Cung',
+			tagline: 'Hành trình đố vui tri thức trong những mê cung đầy màu sắc',
+			description:
+				'Mỗi màn là một mê cung: trả lời đúng để mở ô bên cạnh, chọn đường và tìm lối ra. Không giới hạn thời gian, có thẻ "Bạn có biết?" sau mỗi câu.',
+			longDescription:
+				'QuizLand biến đố vui thành một cuộc phiêu lưu qua các mê cung tri thức:\n\n• Câu hỏi thuộc 6 chủ đề: Khoa học & Vũ trụ, Lịch sử, Địa lý, Nghệ thuật & Văn học, Giải trí & Điện ảnh, Thế giới Tự nhiên.\n• Hàng trăm màn chơi, mỗi khu vực 12 màn, với 3 mức độ khó.\n• Bốn quyền trợ giúp: 50:50, Bỏ qua, Cơ hội x2 và Khán giả.\n• Thẻ "Bạn có biết?" sau mỗi câu hỏi để vừa chơi vừa học.',
+			categoryLabel: 'Đố vui',
+			reviewsCount: 'Mới ra mắt',
+			badge: '🦊 Mới',
+			features: [
+				'Câu hỏi thuộc 6 chủ đề kiến thức',
+				'Hàng trăm màn mê cung, không giới hạn thời gian',
+				'Bốn quyền trợ giúp và 3 mức độ khó',
+				'Thẻ "Bạn có biết?" sau mỗi câu hỏi'
+			]
+		},
+		en: {
+			title: 'QuizLand: Trivia Maze',
+			tagline: 'A trivia adventure through colorful knowledge mazes',
+			description:
+				'Every level is a maze: answer correctly to unlock neighboring tiles, pick your path and reach the exit. No time limit, with a "Did you know?" card after every question.',
+			longDescription:
+				'QuizLand turns trivia into an adventure through knowledge mazes:\n\n• 1000+ questions in 6 topics: Science & Space, History, Geography, Art & Literature, Entertainment & Film, and Nature.\n• Hundreds of levels, 12 per region, on 3 difficulty levels.\n• Four lifelines: 50:50, Skip, Double Chance and Audience.\n• A "Did you know?" card after every question.',
+			categoryLabel: 'Trivia',
+			reviewsCount: 'New release',
+			badge: '🦊 New',
+			features: [
+				'1000+ questions in 6 topics',
+				'Hundreds of maze levels with no time limit',
+				'Four lifelines and 3 difficulty levels',
+				'"Did you know?" cards after every question'
+			]
+		}
+	},
+	{
+		id: 'solitaire-collection',
+		privacyUrl: 'https://lamian.dev/solitaire-collection-privacy.html',
+		category: 'Casual',
+		rating: null,
+		downloads: '10+',
+		ageRating: '3+',
+		featured: false,
+		googlePlayUrl: 'https://play.google.com/store/apps/details?id=dev.lamian.games.solitaire',
+		appStoreUrl: 'https://apps.apple.com',
+		releaseDate: '2026',
+		size: null,
+		vi: {
+			title: 'Solitaire: Tuyển Tập Bài',
+			tagline: '9 trò chơi bài cổ điển trong một ứng dụng gọn gàng, thư giãn',
+			description:
+				'Klondike, Spider, FreeCell, Pyramid, TriPeaks và nhiều trò khác. Lá bài to dễ nhìn, hoàn tác không giới hạn, thử thách hằng ngày.',
+			longDescription:
+				'Solitaire Collection gom 9 trò chơi bài cổ điển vào một ứng dụng:\n\n• Klondike (rút 1 hoặc 3, tính điểm Vegas), Spider (1, 2 hoặc 4 chất), FreeCell, Pyramid, TriPeaks, Golf, Yukon, Canfield và Forty Thieves.\n• Lá bài to, kéo thả hoặc chạm để tự di chuyển, chơi được màn hình dọc và ngang.\n• Hoàn tác không giới hạn, gợi ý, thử thách hằng ngày và cấp độ XP.\n• Mở khóa mặt sau bài và chủ đề bàn chơi, thống kê chi tiết từng trò.',
+			categoryLabel: 'Bài Solitaire',
+			reviewsCount: 'Mới ra mắt',
+			badge: '♠ Mới',
+			features: [
+				'9 trò chơi bài cổ điển trong một',
+				'Lá bài to, kéo thả hoặc chạm để đi',
+				'Hoàn tác không giới hạn và gợi ý',
+				'Thử thách hằng ngày, cấp độ XP và thống kê'
+			]
+		},
+		en: {
+			title: 'Solitaire Collection',
+			tagline: '9 classic card games in one clean, relaxing app',
+			description:
+				'Klondike, Spider, FreeCell, Pyramid, TriPeaks and more. Big easy-to-read cards, unlimited undo and daily challenges.',
+			longDescription:
+				'Solitaire Collection brings 9 classic card games together in one app:\n\n• Klondike (Draw 1 or 3, optional Vegas scoring), Spider (1, 2 or 4 suits), FreeCell, Pyramid, TriPeaks, Golf, Yukon, Canfield and Forty Thieves.\n• Big cards, drag and drop or tap to move, in portrait and landscape.\n• Unlimited undo, hints, daily challenges and XP levels.\n• Unlockable card backs and table themes, with detailed statistics for every game.',
+			categoryLabel: 'Solitaire',
+			reviewsCount: 'New release',
+			badge: '♠ New',
+			features: [
+				'9 classic card games in one',
+				'Big cards, drag and drop or tap to move',
+				'Unlimited undo and hints',
+				'Daily challenges, XP levels and statistics'
+			]
+		}
 	}
 ];
 
@@ -414,6 +747,7 @@ export function getGames(lang: Locale = 'en'): Game[] {
 			...GAME_MEDIA[game.id][lang === 'vi' ? 'vi' : 'en'],
 			features: localeData.features,
 			privacyUrl: game.privacyUrl,
+			policyPage: Object.hasOwn(PRIVACY, game.id),
 			googlePlayUrl: game.googlePlayUrl,
 			appStoreUrl: game.appStoreUrl,
 			releaseDate: game.releaseDate,
@@ -424,7 +758,7 @@ export function getGames(lang: Locale = 'en'): Game[] {
 
 export function getStudioInfo(lang: Locale = 'en') {
 	const t = UI_TRANSLATIONS[lang].studio;
-	return { name: 'Milaan (Lamian Games)', description: t.description, stats: [ {value:'7+',label:t.games}, {value:'100K+',label:t.downloads}, {value:'4.8 ★',label:t.rating}, {value:'100%',label:t.offline} ], milestones: [ {year:'2023',title:t.milestone1,desc:t.milestone1Desc}, {year:'2024',title:t.milestone2,desc:t.milestone2Desc}, {year:'2024',title:t.milestone3,desc:t.milestone3Desc}, {year:'2025+',title:t.milestone4,desc:t.milestone4Desc} ] };
+	return { name: 'Milaan (Lamian Games)', description: t.description, stats: [ {value:`${RAW_GAMES.length}+`,label:t.games}, {value:'100K+',label:t.downloads}, {value:'4.8 ★',label:t.rating}, {value:'100%',label:t.offline} ], milestones: [ {year:'2023',title:t.milestone1,desc:t.milestone1Desc}, {year:'2024',title:t.milestone2,desc:t.milestone2Desc}, {year:'2024',title:t.milestone3,desc:t.milestone3Desc}, {year:'2025+',title:t.milestone4,desc:t.milestone4Desc} ] };
 }
 
 // Backward compatibility

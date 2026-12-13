@@ -146,7 +146,7 @@ export default async function GamePage({ params }: Props) {
 						{game.longDescription.split(/\n\s*\n/).map((paragraph, i) => (
 							<p key={i} className="whitespace-pre-line leading-relaxed text-slate-300">{paragraph}</p>
 						))}
-						<a href={localizedPolicyPath(lang, game.id)} className="inline-block text-sm text-amber-400 underline underline-offset-4">{t.policy.title}</a>
+						<a href={game.policyPage ? localizedPolicyPath(lang, game.id) : game.privacyUrl} className="inline-block text-sm text-amber-400 underline underline-offset-4">{t.policy.title}</a>
 					</section>
 					<section aria-labelledby="highlights-title" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
 						<h2 id="highlights-title" className="text-lg font-semibold text-white">{t.modal.highlights}</h2>
