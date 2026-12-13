@@ -28,6 +28,9 @@ async function load(params: Props['params']): Promise<{ lang: Locale; game: Game
 	return { lang, game };
 }
 
+// Games with an App Store page (not the bare apps.apple.com placeholder) are offered on both platforms.
+const onAppStore = (game: Game) => /^https:\/\/apps\.apple\.com\/[^?#]*id\d+/.test(game.appStoreUrl);
+
 // Short store blurbs get the tagline and first features so every locale has a useful snippet.
 function blurb(lang: Locale, game: Game) {
 	const t = UI_TRANSLATIONS[lang];
@@ -47,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	return siteMetadata({
 		lang,
 		path: `/games/${game.id}/`,
-		title: withBrand(t.page.gameTitle.replace('{game}', game.title)),
+		title: withBrand((onAppStore(game) ? t.page.gameTitleIos : t.page.gameTitle).replace('{game}', game.title)),
 		description: metaDescription(blurb(lang, game)),
 		image: game.banner,
 	});
@@ -66,10 +69,10 @@ export default async function GamePage({ params }: Props) {
 			description: game.description,
 			url: pageUrl,
 			installUrl: game.googlePlayUrl,
-			sameAs: game.googlePlayUrl,
+			sameAs: onAppStore(game) ? [game.googlePlayUrl, game.appStoreUrl] : game.googlePlayUrl,
 			image: absolute(game.icon),
 			screenshot: game.screenshots.slice(0, 5).map(absolute),
-			operatingSystem: 'ANDROID',
+			operatingSystem: onAppStore(game) ? 'ANDROID, IOS' : 'ANDROID',
 			applicationCategory: 'GameApplication',
 			genre: game.categoryLabel,
 			contentRating: game.ageRating,
