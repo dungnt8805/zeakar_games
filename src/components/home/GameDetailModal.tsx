@@ -134,15 +134,19 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({ game, lang = '
 							<h3 id="game-dialog-title" className="text-xl sm:text-2xl font-bold text-white font-display">{game.title}</h3>
 							<p className="text-xs sm:text-sm text-amber-400 font-medium mt-0.5">{game.tagline}</p>
 							<div className="flex flex-wrap items-center gap-2.5 mt-2 text-xs text-slate-400">
-								<span className="flex items-center text-amber-400 font-semibold gap-1">
-									★ {game.rating}
-								</span>
-								<span>•</span>
+								{game.rating === null ? null : <>
+									<span className="flex items-center text-amber-400 font-semibold gap-1">
+										★ {game.rating}
+									</span>
+									<span>•</span>
+								</>}
 								<span className="text-emerald-400 font-medium">📥 {game.downloads}</span>
 								<span>•</span>
 								<span className="rounded bg-slate-800 px-2 py-0.5 font-medium">{game.categoryLabel}</span>
-								<span>•</span>
-								<span className="text-slate-400">{t.size} {game.size}</span>
+								{game.size === null ? null : <>
+									<span>•</span>
+									<span className="text-slate-400">{t.size} {game.size}</span>
+								</>}
 							</div>
 						</div>
 					</div>
@@ -155,7 +159,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({ game, lang = '
 					<a href={game.privacyUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 text-xs text-slate-300 underline underline-offset-4 hover:text-amber-400">
 						{UI_TRANSLATIONS[lang].policy.original}<span aria-hidden="true">↗</span>
 					</a>
-                    <a href={localizedPolicyPath(lang,game.id)} className="mt-4 ml-5 inline-flex text-xs text-amber-400 underline underline-offset-4">{UI_TRANSLATIONS[lang].policy.read} →</a>
+                    {game.policyPage ? <a href={localizedPolicyPath(lang,game.id)} className="mt-4 ml-5 inline-flex text-xs text-amber-400 underline underline-offset-4">{UI_TRANSLATIONS[lang].policy.read} →</a> : null}
                 </div>
 
                 {/* Description & Features */}

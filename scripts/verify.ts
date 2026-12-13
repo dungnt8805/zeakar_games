@@ -71,6 +71,8 @@ async function page(path: string) {
 type ManifestFile = { path: string; outputPath?: string; sha256: string; revisions?: { archive: string; previousSha256: string }[] };
 const policies = json(join(repo, 'docs/ui-review/legacy-policy-manifest.json')) as { files: ManifestFile[] };
 const gamesSource = readFileSync(join(app, 'src/site/data/games.ts'), 'utf8');
+const gameIds = [...gamesSource.matchAll(/id: '([^']+)',\s+privacyUrl: '/g)].map(m => m[1]);
+// The first games' policies were published on game.lamian.dev and must keep their URLs; newer ones live on lamian.dev.
 const appPolicies: Record<string, string> = Object.fromEntries([...gamesSource.matchAll(/id: '([^']+)',\s+privacyUrl: '(https:\/\/game\.lamian\.dev\/[^']+)'/g)].map(m => [m[1], m[2]]));
 const media = json(join(app, 'src/site/data/game-media.json')) as Record<string, Record<string, { icon: string; banner: string; screenshots: string[] }>>;
 const mediaManifest = json(join(repo, 'docs/ui-review/google-play-media-manifest.json')) as { listings: { id: string; locale: string; app_policy_url: string }[]; assets: { path: string; sha256: string }[] };
@@ -78,7 +80,7 @@ const messages = json(join(app, 'src/site/i18n/messages.json'));
 const arcadeContent = json(join(app, 'src/site/i18n/arcade-games.json'));
 const translatedPolicies = json(join(app, 'src/site/data/privacy-translations.json')) as Record<string, { originalUrl: string; locales: Record<string, string> }>;
 const arcadeIds = Object.keys(messages.en.arcade.games);
-const gameRoutes = Object.keys(appPolicies).map(id => `/games/${id}/`);
+const gameRoutes = gameIds.map(id => `/games/${id}/`);
 const arcadeRoutes = arcadeIds.map(id => `/play/${id}/`);
 const policyRoutes = ['/policies/', ...Object.keys(appPolicies).map(id => `/policies/${id}/`)];
 const searchRoutes = ['/', '/play/', '/play/privacy/', ...arcadeRoutes, ...gameRoutes, ...policyRoutes];
@@ -102,8 +104,8 @@ await pool(policies.files, async file => {
 await check(() => {
 	assert.equal(Object.keys(appPolicies).length, 7, 'Expected 7 app policy URLs in games.ts');
 	for (const url of Object.values(appPolicies)) assert(policies.files.some(file => file.path === new URL(url).pathname), `App policy URL is not preserved: ${url}`);
-	for (const listing of mediaManifest.listings) assert.equal(appPolicies[listing.id], listing.app_policy_url, `Published app policy URL changed for ${listing.id}/${listing.locale}`);
-	assert.equal(Object.keys(media).length, 7, 'Expected media for 7 games');
+	for (const listing of mediaManifest.listings.filter(listing => listing.id in appPolicies)) assert.equal(appPolicies[listing.id], listing.app_policy_url, `Published app policy URL changed for ${listing.id}/${listing.locale}`);
+	assert.deepEqual(Object.keys(media), gameIds, 'Expected media for every game');
 });
 const mediaPaths = new Set<string>();
 for (const [id, locales] of Object.entries(media)) {

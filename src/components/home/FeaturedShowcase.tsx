@@ -152,10 +152,12 @@ export const FeaturedShowcase: React.FC<FeaturedShowcaseProps> = ({ games, lang 
 						<div>
 							<h3 className="text-lg sm:text-2xl font-bold text-white font-display">{currentGame.title}</h3>
 							<div className="flex flex-wrap items-center gap-2 mt-1">
-								<span className="flex items-center text-amber-400 text-xs sm:text-sm font-semibold">
-									★ {currentGame.rating}
-								</span>
-								<span className="text-xs text-slate-400">({currentGame.reviewsCount})</span>
+								{currentGame.rating === null ? null : <>
+									<span className="flex items-center text-amber-400 text-xs sm:text-sm font-semibold">
+										★ {currentGame.rating}
+									</span>
+									<span className="text-xs text-slate-400">({currentGame.reviewsCount})</span>
+								</>}
 								<span className="text-xs text-emerald-400 font-medium">
 									• {currentGame.downloads}
 								</span>
