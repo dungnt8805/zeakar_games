@@ -30,24 +30,35 @@ const manifest = JSON.parse(read(join(repo, 'docs/ui-review/legacy-policy-manife
 const documents = JSON.parse(read(join(app, 'src/site/data/privacy-translations.json'))) as Record<string, { originalUrl: string; termsUrl: string; sourceFile: string }>;
 const media = JSON.parse(read(join(app, 'src/site/data/game-media.json'))) as Record<string, { en: { icon: string } }>;
 const names: Record<string, string> = { 'aster-strike': 'Aster Strike', 'blokito-puzzle': 'Blokito Puzzle', 'grill-pop': 'Foodie: Grill Pop', 'mochi-tiles': 'Mochi Tiles', 'memory-pairs': 'Memory Pairs', 'math-challenge': 'Math Challenge', 'sudoku-challenge': 'Sudoku Challenge' };
+// Newer policies published straight to public/ (not legacy, so not hash-locked): same look, linked to each other.
+type Shell = { name: string; icon?: string; privacy: string; terms: string; translated?: string };
+const STANDALONE: Record<string, Shell> = {
+	'bus-jam': { name: 'Bus Jam Parking', privacy: '/bus-jam-privacy.html', terms: '/bus-jam-tos.html' },
+};
 const locales: Record<string, string> = { en: 'English', vi: 'Tiếng Việt', zh: '简体中文', fr: 'Français', th: 'ไทย', ja: '日本語', ko: '한국어' };
 
 /** The Astro script's styling, unchanged: header, table of contents, meta line and footer around the original. */
-export function styleLegacyPolicy(path: string, source: string) {
+export function styleLegacyPolicy(path: string, source: string, shell = legacyShell(path)) {
 	const original = stripLegacyPresentation(source);
-	let game = Object.entries(documents).find(([, doc]) => [new URL(doc.originalUrl).pathname, new URL(doc.termsUrl).pathname, `/${doc.sourceFile}`].includes(path))?.[0];
-	game ??= path.includes('math') ? 'math-challenge' : path.includes('sudoku') ? 'sudoku-challenge' : 'memory-pairs';
 	const terms = /tos/.test(path);
 	const title = terms ? 'Terms of service' : 'Privacy policy';
 	const date = original.match(/\d{4}-\d{2}-\d{2}/)?.[0];
 	const dateLabel = date ? `Effective date · <time datetime="${date}">${date}</time>` : title;
-	const languages = terms ? '' : `<details class="legal-language"><summary>Translations</summary><nav>${Object.entries(locales).map(([locale, label]) => `<a lang="${locale}" href="${locale === 'en' ? '' : `/${locale}`}/policies/${game}">${label}</a>`).join('')}</nav></details>`;
+	const languages = terms || !shell.translated ? '' : `<details class="legal-language"><summary>Translations</summary><nav>${Object.entries(locales).map(([locale, label]) => `<a lang="${locale}" href="${locale === 'en' ? '' : `/${locale}`}/policies/${shell.translated}">${label}</a>`).join('')}</nav></details>`;
+	const icon = shell.icon ? `<img class="legal-game-icon" src="${shell.icon}" alt="" width="64" height="64">` : '';
 	const head = '<!-- milaan-policy-head:start --><link rel="stylesheet" href="/assets/css/policy-pages.css"><!-- milaan-policy-head:end -->';
-	const start = `<!-- milaan-policy-shell:start --><header class="legal-header"><div class="legal-header-inner"><a class="legal-brand" href="/"><span class="legal-brand-mark" aria-hidden="true">m</span><span>MILAAN<small>GAMES STUDIO</small></span></a><div class="legal-header-links"><a href="/policies">Privacy and policies</a>${languages}</div></div></header><main id="main-content" class="legal-page"><a class="legal-back" href="/policies">← Privacy and policies</a><div class="legal-hero"><img class="legal-game-icon" src="${media[game].en.icon}" alt="" width="64" height="64"><div><p class="legal-kicker">MILAAN GAMES / ${title}</p><h1 class="legal-title">${names[game]}</h1><p class="legal-subtitle">${title}</p></div></div><details class="legal-mobile-toc"><summary>On this page</summary><nav class="legal-toc" data-legacy-toc></nav></details><div class="legal-layout"><aside class="legal-sidebar"><p class="legal-sidebar-title">On this page</p><nav class="legal-toc" data-legacy-toc></nav><div class="legal-sidebar-source"><a href="/policies/${game}">Privacy policy ↗</a></div></aside><div class="legal-paper"><div class="legal-meta"><span>${dateLabel}</span><span class="legal-status">Original English</span></div><article class="legal-legacy-content"><!-- milaan-policy-shell:end -->`;
-	const end = `<!-- milaan-policy-footer:start --></article><footer class="legal-paper-footer"><a href="${documents[game].termsUrl}">Terms of service ↗</a><a href="#main-content">Back to top ↑</a></footer></div></div><footer class="legal-bottom"><span>© ${new Date().getFullYear()} Milaan Games</span><a href="/">Back to home ↗</a></footer></main><script src="/assets/js/policy-pages.js" defer></script><!-- milaan-policy-footer:end -->`;
+	const start = `<!-- milaan-policy-shell:start --><header class="legal-header"><div class="legal-header-inner"><a class="legal-brand" href="/"><span class="legal-brand-mark" aria-hidden="true">m</span><span>MILAAN<small>GAMES STUDIO</small></span></a><div class="legal-header-links"><a href="/policies">Privacy and policies</a>${languages}</div></div></header><main id="main-content" class="legal-page"><a class="legal-back" href="/policies">← Privacy and policies</a><div class="legal-hero">${icon}<div><p class="legal-kicker">MILAAN GAMES / ${title}</p><h1 class="legal-title">${shell.name}</h1><p class="legal-subtitle">${title}</p></div></div><details class="legal-mobile-toc"><summary>On this page</summary><nav class="legal-toc" data-legacy-toc></nav></details><div class="legal-layout"><aside class="legal-sidebar"><p class="legal-sidebar-title">On this page</p><nav class="legal-toc" data-legacy-toc></nav><div class="legal-sidebar-source"><a href="${shell.privacy}">Privacy policy ↗</a></div></aside><div class="legal-paper"><div class="legal-meta"><span>${dateLabel}</span><span class="legal-status">Original English</span></div><article class="legal-legacy-content"><!-- milaan-policy-shell:end -->`;
+	const end = `<!-- milaan-policy-footer:start --></article><footer class="legal-paper-footer"><a href="${shell.terms}">Terms of service ↗</a><a href="#main-content">Back to top ↑</a></footer></div></div><footer class="legal-bottom"><span>© ${new Date().getFullYear()} Milaan Games</span><a href="/">Back to home ↗</a></footer></main><script src="/assets/js/policy-pages.js" defer></script><!-- milaan-policy-footer:end -->`;
 	const styled = original.replace(/<\/head>/i, `${head}</head>`).replace(/<body\b[^>]*>/i, match => match + start).replace(/<\/body>/i, `${end}</body>`);
 	if (stripLegacyPresentation(styled) !== original) throw new Error(`Original content changed: ${path}`);
 	return styled;
+}
+
+/** The header, links and icon of a legacy document: its game's translated policy and terms. */
+function legacyShell(path: string): Shell {
+	let game = Object.entries(documents).find(([, doc]) => [new URL(doc.originalUrl).pathname, new URL(doc.termsUrl).pathname, `/${doc.sourceFile}`].includes(path))?.[0];
+	game ??= path.includes('math') ? 'math-challenge' : path.includes('sudoku') ? 'sudoku-challenge' : 'memory-pairs';
+	return { name: names[game], icon: media[game].en.icon, privacy: `/policies/${game}`, terms: documents[game].termsUrl, translated: game };
 }
 
 const pages: Record<string, string> = {};
@@ -62,6 +73,10 @@ for (const file of manifest.files) {
 	} else {
 		files[file.path.slice(1)] = styleLegacyPolicy(file.path, read(join(repo, 'public', file.path)));
 	}
+}
+
+for (const shell of Object.values(STANDALONE)) {
+	for (const path of [shell.privacy, shell.terms]) files[path.slice(1)] = styleLegacyPolicy(path, read(join(repo, 'public', path)), shell);
 }
 
 const modules: Record<string, string> = {

@@ -15,5 +15,7 @@ export const LEGACY_FILE_NAMES = new Set([
 	"sudoku_policy.html",
 	"sudoku_tos.html",
 	"privacy.html",
-	"tos.html"
+	"tos.html",
+	"bus-jam-privacy.html",
+	"bus-jam-tos.html"
 ]);
