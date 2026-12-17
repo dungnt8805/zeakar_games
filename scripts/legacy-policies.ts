@@ -35,6 +35,7 @@ type Shell = { name: string; icon?: string; privacy: string; terms: string; tran
 const STANDALONE: Record<string, Shell> = {
 	'bus-jam': { name: 'Bus Jam Parking', privacy: '/bus-jam-privacy.html', terms: '/bus-jam-tos.html' },
 	'mahjong': { name: 'Mahjong Solitaire', privacy: '/mahjong-policy.html', terms: '/mahjong-tos.html' },
+	'cloud-mart': { name: 'Cloud Mart: Good Sort', privacy: '/cloud-mart-policy.html', terms: '/cloud-mart-tos.html' },
 };
 const locales: Record<string, string> = { en: 'English', vi: 'Tiếng Việt', zh: '简体中文', fr: 'Français', th: 'ไทย', ja: '日本語', ko: '한국어' };
 
