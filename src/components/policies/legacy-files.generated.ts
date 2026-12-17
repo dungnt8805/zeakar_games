@@ -19,5 +19,7 @@ export const LEGACY_FILE_NAMES = new Set([
 	"bus-jam-privacy.html",
 	"bus-jam-tos.html",
 	"mahjong-policy.html",
-	"mahjong-tos.html"
+	"mahjong-tos.html",
+	"cloud-mart-policy.html",
+	"cloud-mart-tos.html"
 ]);
