@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Snapshot the public Google Play icon/screenshots for every game in src/site/data/games.ts.
 
-Requires Python 3 and curl. Run from any directory. Optional --page-cache /tmp
+Requires Python 3, curl and cwebp. Run from any directory. Optional --page-cache /tmp
 uses already fetched lamian-play-<game>-<locale>.html files for this run.
 Media and its provenance are generated; app policy URLs are never modified.
 """
@@ -14,6 +14,7 @@ import argparse
 import json
 import re
 import subprocess
+import tempfile
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,6 +58,14 @@ def extension(body):
     if body[:4] == b'RIFF' and body[8:12] == b'WEBP': return 'webp'
     raise ValueError('Downloaded response is not a supported image')
 
+def webp(body):
+    # Screenshots are served as-is by plain <img> tags; WebP is ~90% smaller than Google Play's PNGs. Needs cwebp.
+    with tempfile.TemporaryDirectory() as tmp:
+        source, target = Path(tmp) / 'in', Path(tmp) / 'out.webp'
+        source.write_bytes(body)
+        subprocess.check_call(['cwebp', '-quiet', '-q', '82', '-m', '6', str(source), '-o', str(target)])
+        return target.read_bytes()
+
 def main():
     args = argparse.ArgumentParser()
     args.add_argument('--page-cache', type=Path)
@@ -83,6 +92,7 @@ def main():
     def download(task):
         game, url = task
         body = curl(url)
+        if not url.endswith('=s256'): body = webp(body)
         path = Path('media/games') / game / (sha256(url.encode()).hexdigest()[:16] + '.' + extension(body))
         target = ROOT / 'public' / path
         target.parent.mkdir(parents=True, exist_ok=True)
