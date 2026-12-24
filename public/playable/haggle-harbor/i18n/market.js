@@ -1,0 +1,31 @@
+// Stream 3. Rows follow LANGS: en, vi, zh, fr, th, ja, ko. The last five are AI translations, not yet read by native speakers.
+
+/** @type {import('../core/i18n.js').TextModule} */
+export default {
+  'market.buy': ['Buy', 'Mua', '买入', 'Acheter', 'ซื้อ', '買う', '사기'],
+  'market.sell': ['Sell', 'Bán', '卖出', 'Vendre', 'ขาย', '売る', '팔기'],
+  'market.buy_n': ['Buy {qty} · {total}', 'Mua {qty} · {total}', '买入{qty} · {total}', 'Acheter {qty} · {total}', 'ซื้อ {qty} · {total}', '{qty}個買う · {total}', '{qty}개 사기 · {total}'],
+  'market.sell_n': ['Sell {qty} · {total}', 'Bán {qty} · {total}', '卖出{qty} · {total}', 'Vendre {qty} · {total}', 'ขาย {qty} · {total}', '{qty}個売る · {total}', '{qty}개 팔기 · {total}'],
+  'market.held': ['Own {qty} · paid {cost} each', 'Có {qty} · vốn {cost}/món', '持有{qty} · 单件成本{cost}', 'En cale {qty} · payé {cost} pièce', 'มี {qty} · ทุนชิ้นละ {cost}', '所持{qty} · 原価{cost}/個', '보유 {qty} · 개당 원가 {cost}'],
+  'market.local': ['Made here', 'Sản vật ở đây', '本地特产', 'Produit ici', 'ผลิตที่นี่', 'ここの特産', '이곳 특산물'],
+  'market.cheap': ['Cheap', 'Rẻ', '便宜', 'Bas', 'ถูก', '安い', '쌈'],
+  'market.fair': ['Fair', 'Vừa giá', '适中', 'Moyen', 'พอดี', '普通', '적당'],
+  'market.dear': ['High', 'Đắt', '偏高', 'Élevé', 'แพง', '高い', '비쌈'],
+  'market.profit': ['Profit {n}', 'Lãi {n}', '盈利{n}', 'Gain {n}', 'กำไร {n}', '利益{n}', '이익 {n}'],
+  'market.loss': ['Loss {n}', 'Lỗ {n}', '亏损{n}', 'Perte {n}', 'ขาดทุน {n}', '損失{n}', '손해 {n}'],
+  'market.even': ['Break even', 'Hoà vốn', '不赚不亏', 'Ni gain ni perte', 'เท่าทุน', '損得なし', '본전'],
+  'market.after': ['Left {coins} · hold {used}/{max}', 'Còn {coins} · khoang {used}/{max}', '剩余{coins} · 货舱{used}/{max}', 'Reste {coins} · cale {used}/{max}', 'เหลือ {coins} · ระวาง {used}/{max}', '残り{coins} · 船倉{used}/{max}', '남는 돈 {coins} · 화물칸 {used}/{max}'],
+  'market.slide': ['Price moves {from} → {to}', 'Giá đổi dần {from} → {to}', '价格变动 {from} → {to}', 'Le prix varie : {from} → {to}', 'ราคาเปลี่ยน {from} → {to}', '価格の変化 {from} → {to}', '가격 변동 {from} → {to}'],
+  'market.best_known': ['{port} paid {price} on day {n}', 'Sổ ghi {port} mua {price}, ngày {n}', '第{n}天{port}收购价{price}', '{port} : payait {price} au jour {n}', '{port} รับซื้อ {price} เมื่อวันที่ {n}', '{port}の買取値{price}（{n}日目）', '{port} 매입가 {price} ({n}일째)'],
+  'market.hold_full': ['Your hold is full', 'Khoang đã đầy', '货舱已满', 'Votre cale est pleine', 'ระวางเต็มแล้ว', '船倉がいっぱいです', '화물칸이 가득 찼습니다'],
+  'market.not_sold': ['Not sold here', 'Bến này không bán', '此处不出售', 'Pas en vente ici', 'ที่นี่ไม่มีขาย', 'ここでは売っていません', '이곳에서 팔지 않음'],
+  'market.none_owned': ['None on board', 'Chưa có trong khoang', '船上没有', 'Aucun à bord', 'ไม่มีบนเรือ', '積んでいません', '배에 없음'],
+  'market.reserved': ['Contract cargo: {qty}', 'Hàng khế ước: {qty}', '契约货物：{qty}', 'Fret sous contrat : {qty}', 'สินค้าตามสัญญา: {qty}', '契約の積荷：{qty}', '계약 화물: {qty}'],
+  'market.needed': ['Your task needs {qty} at {port}', 'Nhiệm vụ cần {qty} ở {port}', '任务需要{qty}件，送到{port}', 'Tâche : {qty} pour {port}', 'ภารกิจต้องใช้ {qty} ที่ {port}', '用事で{port}に{qty}個必要', '할 일에 필요: {port}에 {qty}개'],
+  'market.promised': ['A contract needs {qty} at {port}', 'Khế ước cần {qty} ở {port}', '契约需要{qty}件，送到{port}', 'Contrat : {qty} pour {port}', 'สัญญาต้องใช้ {qty} ที่ {port}', '契約で{port}に{qty}個必要', '계약에 필요: {port}에 {qty}개'],
+  'market.need_reserve': ['Short by {n}: {keep} kept for upkeep', 'Thiếu {n}: giữ lại {keep} làm phí đi biển', '还差{n}：须留{keep}作航行费', 'Manque {n} : {keep} réservés aux frais', 'ขาดอีก {n}: กันไว้ {keep} เป็นค่าเดินเรือ', 'あと{n}必要：航海費に{keep}を残します', '{n} 부족: 항해비로 {keep} 남겨 둠'],
+  'market.credit': ['Buy on credit', 'Mua chịu', '赊账买入', 'Acheter à crédit', 'ซื้อเชื่อ', 'つけで買う', '외상으로 사기'],
+  'market.credit_blocked': ['Settle your debt first', 'Hãy trả món nợ cũ trước', '请先还清欠款', 'Réglez d’abord votre dette', 'ชำระหนี้เดิมก่อน', '先に借りを返してください', '먼저 빚을 갚으세요'],
+  'market.bought': ['Bought {good} ×{qty}', 'Đã mua {qty} {good}', '已买入{qty}份{good}', 'Acheté : {good} ×{qty}', 'ซื้อ {good} {qty} แล้ว', '{good}を{qty}個買いました', '{good} {qty}개 구매'],
+  'market.sold': ['Sold {good} ×{qty} · {result}', 'Đã bán {qty} {good} · {result}', '已卖出{qty}份{good} · {result}', 'Vendu : {good} ×{qty} · {result}', 'ขาย {good} {qty} แล้ว · {result}', '{good}を{qty}個売りました · {result}', '{good} {qty}개 판매 · {result}'],
+};

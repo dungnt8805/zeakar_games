@@ -143,6 +143,7 @@ export const ARCADE_GAMES: ArcadeGame[] = [
 	game('mini-pinball', 'Mini Pinball', 'arcade'),
 	game('gold-digger', 'Gold Digger', 'arcade'),
 	game('blob-arena', 'Blob Arena', 'arcade'),
+	game('haggle-harbor', 'Haggle Harbor', 'arcade'),
 	{ id: 'aster-strike', title: 'Aster Strike', category: 'arcade', gameId: 'aster-strike', languages: ['en', 'vi'], sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox', portraitOnly: false },
 	// Sports
 	game('turbo-racing', 'Turbo Racing', 'sports'),

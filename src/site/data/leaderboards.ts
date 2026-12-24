@@ -24,6 +24,7 @@ export const LEADERBOARDS: Record<string, LeaderboardSpec> = {
 	'ninja-run': best('milaan.ninjaRun.best', 10_000_000),
 	'jet-dash': best('milaan.jetDash.best', 10_000_000, 'm'),
 	'color-lines': best('milaan.colorLines.best', 10_000_000),
+	'haggle-harbor': best('milaan.haggleHarbor.best', 10_000_000),
 };
 
 /** Reads a stored best score; returns null for anything that is not a whole positive number. */
