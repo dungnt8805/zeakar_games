@@ -369,9 +369,18 @@ async function leaderboard(request: Request, env: Env, game: string, periodParam
 
 // ---------- helpers ----------
 
+/**
+ * Refuses changes sent from other sites. In the container request.url names the address the server listens on
+ * (0.0.0.0:3000), so the public address comes from the headers deploy/nginx.conf sets. A page on another site cannot
+ * send X-Forwarded-Host: the browser would first ask for permission (CORS preflight), which this API never gives.
+ */
 export function checkSameOrigin(request: Request, url: URL) {
 	const origin = request.headers.get('origin');
-	if (origin && origin !== url.origin) throw new HttpError(403, 'origin');
+	if (!origin || origin === url.origin) return;
+	const host = request.headers.get('x-forwarded-host');
+	const proto = request.headers.get('x-forwarded-proto');
+	if (host && (origin === `https://${host}` || origin === `${proto}://${host}`)) return;
+	throw new HttpError(403, 'origin');
 }
 
 export async function rateLimit(request: Request, env: Env) {

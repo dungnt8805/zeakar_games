@@ -1,0 +1,2 @@
+// Before a battle: what one should know about hooks, while one can still turn round. With a second ship the answer is another ship at the front; a ship alone is rammed first, and Chain answers that; once her sails are torn she loads broadsides instead, so the hint promises no more.
+export const hookHint = ({ t: word }, s, m) => (m.enemies.some(e => e.manner === 'grappler') ? `<p class="soft">${word(s.ships.length > 1 ? 'hint.hooks' : 'hint.hooksAlone')}</p>` : '');
