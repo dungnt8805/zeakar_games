@@ -1,0 +1,68 @@
+// Every word of the sea battle. Vars are written {name}.
+import asia from './battle-asia.en.js';
+
+export default {
+  ...asia,
+  'battle.scene': 'Your ship fights at sea', 'battle.loading': 'Clearing the decks',
+  'battle.pause': 'Pause', 'battle.resume': 'Resume', 'battle.paused': 'Battle paused', 'battle.pausedHint': 'You can still give every order',
+  'battle.sound.on': 'Sound: on', 'battle.sound.off': 'Sound: off',
+  'battle.hull': 'Hull', 'battle.sails': 'Sails', 'battle.resolve': 'Resolve', 'battle.guns': 'Guns',
+  'battle.load': 'Load the guns', 'battle.orders': 'Orders',
+  'battle.round': 'Round', 'battle.chain': 'Chain', 'battle.grape': 'Grape',
+  'battle.round.does': 'Hull and guns', 'battle.chain.does': 'Slows her down', 'battle.grape.does': 'Scares the crew',
+  'battle.repair': 'Repair', 'battle.repairs': '{n} left', 'battle.board': 'Board', 'battle.retreat': 'Retreat', 'battle.stay': 'Stay',
+
+  // The fleet. Our cards: battle.card.*
+  'battle.front.title': 'Tap a ship to send her to the front', 'battle.front.now': '{name} is in front now',
+  'battle.card.front': 'In front', 'battle.card.behind': 'Behind', 'battle.card.turn': 'On her way', 'battle.card.repair': 'Mending', 'battle.card.board': 'Boarding', 'battle.card.stun': 'Boarded', 'battle.card.out': 'Out',
+  'battle.is.out': '{name} can fight no more and sails clear', 'battle.swarmed': 'Pirates on {name}! Her guns are silent', 'battle.busy.mend': 'Mending {name}. Her guns are silent',
+  'battle.manner.rammer': 'Likes to ram', 'battle.manner.boarder': 'Sends boarders', 'battle.manner.mender': 'Mends her hull',
+  'battle.manner.rammer.does': 'keep Chain ready', 'battle.manner.boarder.does': 'keep Grape ready', 'battle.manner.mender.does': 'keep Round ready',
+  'battle.state.swarm': 'Boarders!', 'battle.state.mend': 'Mending!',
+  'battle.warn.swarm': '{name} is sending boarders', 'battle.warn.mend': '{name} is mending her hull', 'battle.do.round': 'Load Round and stop the work', 'battle.set.round': 'Round is aimed at {name}',
+  'battle.late.swarm': 'They are almost on our deck', 'battle.late.mend': 'The work is nearly done', 'battle.late.swap': 'Too late to stop her. Send {name} to the front',
+  'battle.broken.swarm': 'Her boarders turn back!', 'battle.broken.mend': 'The work has stopped!',
+
+  'battle.trait.rotten': 'Rotten timbers', 'battle.trait.raw': 'Raw crew', 'battle.trait.stubborn': 'Stubborn crew', 'battle.trait.drilled': 'Quick gunners',
+  'battle.trait.rotten.does': 'Round does more', 'battle.trait.raw.does': 'Grape does more', 'battle.trait.stubborn.does': 'Grape does less', 'battle.trait.drilled.does': 'they load fast, but Chain does more',
+  'battle.boardCost': '\u2212{n}% hull', 'battle.no.weak': 'Boarding would cost more hull than we have. Weaken her crew with Grape',
+  'battle.silenced': 'Round has silenced some of her guns', 'battle.alone': '{name} is alone now and loses heart', 'battle.state.alone': 'Losing heart',
+  'battle.mark': 'Resolve below the black mark: we can board her',
+  'battle.state.ready': 'Board her!', 'battle.state.crippled': 'Sails in rags', 'battle.state.fight': 'Loading guns',
+  'battle.state.ram': 'Ramming!', 'battle.state.broadside': 'Broadside!', 'battle.state.flee': 'Fleeing!',
+  'battle.state.sunk': 'Sunk', 'battle.state.struck': 'Gave up', 'battle.state.boarded': 'Taken', 'battle.state.escaped': 'Got away',
+
+  'battle.warn.ram': '{name} is coming to ram us', 'battle.warn.broadside': '{name} loads a heavy broadside', 'battle.warn.flee': '{name} is running away',
+  'battle.do.chain': 'Load Chain and stop her', 'battle.do.grape': 'Load Grape and clear her deck',
+  'battle.set.chain': 'Chain is aimed at {name}', 'battle.set.grape': 'Grape is aimed at {name}',
+  'battle.late.ram': 'She is too close to stop', 'battle.late.broadside': 'Her guns are nearly ready', 'battle.late.flee': 'She is slipping away',
+  'battle.aim.round': 'Aim Round at {name}', 'battle.aim.chain': 'Aim Chain at {name}', 'battle.aim.grape': 'Aim Grape at {name}', 'battle.again': '{shot} is loaded again',
+  'battle.cost.ram': 'Rammed! {n}% hull lost', 'battle.cost.broadside': 'Broadside! {n}% hull lost', 'battle.cost.mend': 'She has mended {n}% of her hull',
+  'battle.missed.ram': 'Chain would have stopped her', 'battle.missed.flee': 'Chain would have held her', 'battle.missed.broadside': 'Grape would have cleared her deck', 'battle.missed.swarm': 'Grape would have driven them back', 'battle.missed.mend': 'Round would have stopped the work',
+  'battle.tooLate': '{shot} came too late this time',
+  'battle.coming': 'Our shot is on its way',
+  'battle.broken.ram': 'She turns away!', 'battle.broken.broadside': 'Her gunners run!', 'battle.broken.flee': 'She cannot run!',
+
+  'battle.busy.repair': 'Mending the hull. Our guns are silent', 'battle.busy.board': 'Boarding {name}', 'battle.busy.retreat': 'Sailing clear. Our guns are silent',
+  'battle.no.resolve': 'Her crew still wants to fight. Grape weakens them', 'battle.no.none': 'No timber left for repairs', 'battle.no.whole': 'Our hull is whole',
+  'battle.drift': 'The ships drift close. Every hit does more now',
+  'battle.sailsGone': 'Her sails are in rags and she is easy to hit. Now Round or Grape',
+
+  'battle.lost.hull': 'Hull \u2212{n}', 'battle.lost.sails': 'Sails \u2212{n}', 'battle.lost.resolve': 'Resolve \u2212{n}', 'battle.gain.hull': 'Hull +{n}', 'battle.missed': 'Missed',
+  'battle.is.sunk': '{name} goes down!', 'battle.is.struck': '{name} gives up!', 'battle.is.boarded': '{name} is ours!', 'battle.is.escaped': '{name} got away',
+  'battle.end.won': 'The sea is ours!', 'battle.end.lost': 'We can fight no more', 'battle.end.retreated': 'We are clear of them',
+
+  'battle.learn.round': 'Our guns load and fire by themselves. Round shot breaks her hull, and silences her guns one by one.',
+  'battle.learn.ram': 'She is coming to ram us! Chain shot tears her sails and stops her.',
+  'battle.learn.flee': 'She is running away! Chain shot tears her sails and holds her here.',
+  'battle.learn.broadside': 'She is loading a heavy broadside! Grape shot drives her gunners away.',
+  'battle.learn.back': 'Her plan is broken, and our old shot is loaded again. Round breaks her hull. Grape makes her give up.',
+  'battle.learn.board': 'Her resolve is below the black mark. Board her now: a taken ship brings the most cargo.',
+  'battle.learn.repair': 'Our hull is weak. Repair mends it, but our guns are silent for a moment.',
+  'battle.learn.target': 'There are two of them. Tap a ship to aim at it.',
+  'battle.learn.retreat': 'We may lose. Retreat takes us away, and our coins stay safe.',
+  'battle.learn.front': 'The ship in front takes most of the fire. Tap another ship to send her forward.',
+  'battle.learn.swarm': 'She is sending boarders to our front ship! Grape shot drives them back.',
+  'battle.learn.mend': 'She is mending her hull. Round shot stops the work.',
+  'battle.learn.press': 'Press {name}', 'battle.learn.on': 'Go on',
+};

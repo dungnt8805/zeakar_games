@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Listening page. Crowns &amp; Cargo</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box; } html { background: #2c1a10; color: #fff3d6; font: 17px/1.45 Palatino, "Palatino Linotype", Georgia, serif; } body { margin: 0; }
+main { max-width: 860px; margin: auto; padding: 16px 16px 48px; } h1 { margin: 0; font-size: 28px; } h2 { margin: 28px 0 8px; font-size: 22px; } p { margin: 6px 0; max-width: 64ch; }
+button { min-height: 44px; padding: 4px 14px; font: inherit; color: #2b1a10; background: #f1e2bd; border: 2px solid #d9a441; border-radius: 6px; cursor: pointer; } button:hover { background: #fff3d6; } button:focus-visible, input:focus-visible { outline: 3px solid #8fd0e4; outline-offset: 2px; } button[aria-pressed=true] { background: #ffcf66; font-weight: 700; } button:disabled { opacity: .5; cursor: default; }
+.bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; margin: 12px -16px 0; padding: 8px 16px; background: #3d2517; border-block: 1px solid #d9a441; } .bar label { display: flex; align-items: center; gap: 8px; } input[type=range] { width: 150px; height: 44px; accent-color: #d9a441; } output { width: 3.2em; }
+ul { margin: 0; padding: 0; list-style: none; } li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 6px 0; border-top: 1px solid #ffffff24; } li > button { text-align: left; } .moods { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 12px; } .vote { display: flex; gap: 6px; } .vote button { padding: 4px 10px; }
+li input { grid-column: 2 / -1; min-height: 44px; padding: 4px 10px; font: inherit; color: #fff3d6; background: #1b0e07; border: 1px solid #d9a441; border-radius: 6px; } li input[hidden] { display: none; } textarea { display: block; width: 100%; min-height: 120px; margin-top: 8px; padding: 8px; font: inherit; color: #fff3d6; background: #1b0e07; border: 1px solid #d9a441; border-radius: 6px; } .state { color: #ffe0a0; }
+@media (max-width: 559px) { li { grid-template-columns: minmax(0, 1fr) auto; } li > button { grid-column: 1; } li > span { grid-column: 1 / -1; grid-row: 2; } li input { grid-column: 1 / -1; } .bar label { width: 100%; } .bar label span { width: 5em; } input[type=range] { flex: 1; } }
+</style>
+</head>
+<body>
+<main>
+	<h1>Listening page</h1>
+	<p>Press a name to hear it. Nobody has judged these sounds by ear yet, so please be strict. "Change" opens a line for your words. At the end, copy your notes.</p>
+	<div class="bar"><label><span>Music</span><input type="range" id="v-music" min="0" max="100" value="80"><output for="v-music">80%</output></label><label><span>Effects</span><input type="range" id="v-effects" min="0" max="100" value="80"><output for="v-effects">80%</output></label><button id="stop">Stop all</button></div>
+	<h2>Music</h2><p>Every piece runs for two and a half to almost four minutes, then comes back changed. Let one play for a while: the question is not only whether it is pretty, but whether you still like it after ten minutes.</p>
+	<p class="state" id="music-state" role="status">Nothing is playing</p>
+	<div class="moods"><span>State of the fight:</span><button data-mood="calm" aria-pressed="true">Calm</button><button data-mood="warning" aria-pressed="false">Warning</button><button data-mood="end" aria-pressed="false">Nearly decided</button><button id="hush" aria-pressed="false">Softer, as under a text</button><button id="next">Next part</button></div><ul id="music"></ul>
+	<h2>Effects</h2><p>Cannon, hit and splash sound a little different every time, so press them more than once.</p><ul id="effects"></ul>
+	<h2>Your notes</h2><button id="copy">Copy my notes</button> <span id="copied" role="status"></span><textarea id="notes" readonly aria-label="Your notes"></textarea>
+</main>
+<!-- Listening only. The game does not load this page. Notes stay in this tab until it is closed. -->
+<script type="module">
+import { audio, SOUND_NAMES, renderSound } from './fx/audio.js';
+import { music, planOf, SCORES } from './fx/music.js';
+const $ = id => document.getElementById(id), make = (tag, text = '') => { const e = document.createElement(tag); e.textContent = text; return e; };
+const WHERE = {
+	press: 'Any button', coin: 'Coins received', buy: 'Goods loaded, hull mended', sell: 'Goods sold', cannon: 'One gun', hit: 'A ball strikes a hull', splash: 'A ball falls into the sea',
+	sail: 'Setting sail, changing places, retreat', bell: 'A plan is broken, a ship is taken', win: 'Battle won', lose: 'Battle lost', warn: 'The enemy plans something', page: 'A letter, a lesson, turning a page', fire: 'Fire pots burst on our deck', douse: 'The crew puts out the fire', hook: 'Hooks are thrown and bite',
+};
+const SCENES = {
+	'A volley': ['Six guns, then hits and a splash', [...Array(6)].map((_, i) => ['cannon', i * 0.11]).concat([['hit', 0.9], ['hit', 1.03], ['splash', 1.12], ['hit', 1.24]]), 4],
+	'Two ships fight': ['About as loud as it gets', [...Array(14)].map((_, i) => ['cannon', i * 0.09]).concat([...Array(9)].map((_, i) => [i % 3 ? 'hit' : 'splash', 0.8 + i * 0.13]), [['warn', 2.6]]), 5],
+	'Good business': ['Press, sell, coins', [['press', 0], ['sell', 0.15], ['coin', 0.7]], 2.5],
+};
+const heard = new Map(), notes = new Map();
+let ctx, out;
+/** The first press starts the sound system: browsers allow nothing before. */
+function wake() {
+	if (!ctx) { audio.unlock(); ctx = audio.context; out = ctx.createGain(); out.connect(ctx.destination); level(); }
+	if (ctx.state !== 'running') return ctx.resume(); return Promise.resolve();
+}
+const share = id => ($(id).value / 100) ** 1.6;
+function level() { if (out) out.gain.setTargetAtTime(share('v-effects') / 0.8 ** 1.6, ctx.currentTime, 0.02); music.setLevel(share('v-music')); }
+for (const input of document.querySelectorAll('input[type=range]')) input.oninput = () => { input.nextElementSibling.value = `${input.value}%`; level(); };
+/** The same recipes and the same limiter as in the game. 80% is the loudness of the game. */
+async function play(name, list, seconds) {
+	await wake(); const data = await renderSound(list, seconds, ctx.sampleRate), buffer = ctx.createBuffer(1, data.length, ctx.sampleRate); buffer.copyToChannel(data, 0);
+	const s = ctx.createBufferSource(); s.buffer = buffer; s.connect(out); s.start(); heard.set(s, name); s.onended = () => heard.delete(s); window.played = name;
+}
+function write() { const rows = [...notes].filter(([, n]) => n.vote || n.words).map(([name, n]) => `${name}: ${n.vote || 'note'}${n.words ? `. ${n.words}` : ''}`); $('notes').value = rows.join('\n'); }
+function row(list, name, where, press) {
+	const li = make('li'), go = make('button', name), vote = make('div'), words = make('input'), note = { vote: '', words: '' }; notes.set(name, note); go.onclick = () => press(go); vote.className = 'vote'; words.hidden = true; words.placeholder = 'What should change?'; words.setAttribute('aria-label', `What should change in ${name}?`);
+	const marks = ['Good', 'Change'].map(v => { const b = make('button', v); b.setAttribute('aria-label', `${v}: ${name}`); b.setAttribute('aria-pressed', 'false'); b.onclick = () => { note.vote = note.vote === v ? '' : v; marks.forEach(m => m.setAttribute('aria-pressed', String(m.textContent === note.vote))); words.hidden = note.vote !== 'Change'; if (!words.hidden) words.focus(); write(); }; return b; });
+	words.oninput = () => { note.words = words.value.trim(); write(); }; vote.append(...marks); li.append(go, make('span', where), vote, words); list.append(li); return go;
+}
+for (const name of SOUND_NAMES) row($('effects'), name, WHERE[name] ?? '', () => play(name, name, 3));
+for (const [name, [where, list, seconds]] of Object.entries(SCENES)) row($('effects'), name, where, () => play(name, list, seconds));
+const PIECES = {
+	title: ['Title', 'The first picture of the game. A call that rises and comes home'], europe: ['Europe', 'Harbours from Seville to Amsterdam. Brisk and polite'], americas: ['Americas', 'The warm coast. Three beats against two'], asia: ['Asia', 'The far seas. Slow, five beats, a lot of air'], battle: ['Battle', 'Runs under the guns. Try the three states above'],
+	victory: ['Victory', 'Phrase. The music comes back by itself'], loss: ['Loss', 'Phrase'], chapter: ['End of a chapter', 'Phrase. The call of the title, in a brighter key'],
+};
+const buttons = {}, LEADS = { viol: 'viol', lute: 'lute', cittern: 'cittern', recorder: 'recorder', flute: 'low flute', psaltery: 'psaltery' };
+for (const [id, [name, where]] of Object.entries(PIECES)) buttons[id] = row($('music'), name, where, () => { music.unlock(); level(); if (SCORES[id].once) music.phrase(id); else music.play(id); show(); });
+/** Says what is playing: the part, and who leads. */
+function show() {
+	const id = music.playing, { part = 0, round = 0, mood } = music.debug, p = id && planOf(id).parts[part];
+	$('music-state').textContent = id ? `${PIECES[id][0]}: part ${part + 1} of ${planOf(id).parts.length}${round ? `, round ${round + 1}` : ''}${p?.how.lead ? `. ${LEADS[p.how.lead]} leads` : '. Interlude'}` : 'Nothing is playing';
+	for (const [k, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', String(k === id)); for (const b of document.querySelectorAll('[data-mood]')) b.setAttribute('aria-pressed', String(b.dataset.mood === mood));
+}
+setInterval(show, 400);
+for (const b of document.querySelectorAll('[data-mood]')) b.onclick = () => { music.mood(b.dataset.mood); show(); };
+$('hush').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); music.hush(on); };
+$('next').onclick = () => { music.skip(); show(); };
+$('stop').onclick = () => { for (const s of heard.keys()) s.stop(); music.play(null); show(); };
+$('copy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText($('notes').value); } catch { $('notes').select(); ok = false; } $('copied').textContent = !$('notes').value ? 'No notes yet' : ok ? 'Copied' : 'Press Ctrl+C to copy'; };
+window.music = music; window.page = { row, wake, level, get ctx() { return ctx; }, get heard() { return heard.size; } };
+</script>
+</body>
+</html>

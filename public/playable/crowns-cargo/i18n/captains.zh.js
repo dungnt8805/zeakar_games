@@ -1,0 +1,20 @@
+// 标题画面选船长：他们说什么，擅长什么，故事讲的是什么。
+export default {
+	'choose.title': '谁来写航海日志？', 'choose.better': '特长', 'choose.story': '故事',
+	'choose.ines.voice': '“我有父亲的旧船，还有他的下巴。下巴保养得比较好。”',
+	'choose.ines.does': '她的船快{percent}%。',
+	'choose.ines.story': '九年前，她父亲从里斯本出海，再也没有回来。说起他那船货，那里的人都不大愿意开口。',
+	'choose.thomas.voice': '“被海军除名。购船一条。招水手八名。天气良好。”',
+	'choose.thomas.does': '他的炮威力+{percent}%；他的小船，火炮和船体都比得上大一号的船。',
+	'choose.thomas.story': '法庭认定他擅离岗位，未奉命令。他有命令。法庭打开文件袋时，命令不在袋里。',
+	'choose.annika.voice': '“招牌上写着De Wit & Son，德维特父子商行。没有儿子。有债务，还有我。”',
+	'choose.annika.does': '她买什么都便宜{percent}%，而且从第一天起，家乡就有一间仓库。',
+	'choose.annika.story': '她父亲留下4,000枚金币的债，谁拿着那张纸，就付给谁。她要查清楚那是谁。',
+	'choose.marco.voice': '“亲爱的读者！我买了一条船！求求您，别告诉我母亲。”',
+	'choose.marco.does': '凡是他能去的港口，当天价格他都知道，路上有谁等着也看得见。他可以在港口多等一天。',
+	'choose.marco.story': '他的老师画出了威尼斯最好的海图，却在上面留了七处空白。为什么，她不肯说。',
+	'ines.first': '伊内丝',
+	'thomas.first': '托马斯',
+	'annika.first': '安妮卡',
+	'marco.first': '马尔科',
+};

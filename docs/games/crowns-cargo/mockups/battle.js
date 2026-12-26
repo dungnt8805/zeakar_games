@@ -1,0 +1,69 @@
+// Battle scene: baked sprites on a swaying sea. One canvas, about 30 frames a second, no per-frame filters.
+const $ = id => document.getElementById(id), cv = $('sea'), box = $('scene'), F = window.FLEET;
+const load = n => { const i = new Image(); i.src = `art/${n}.webp`; return i; }, SEA = load('sea'), SMOKE = load('smoke'), SPR = {}; for (const n in F) SPR[n] = load(n);
+const SHIPS = {
+	flagship: { name: 'Boa Viagem', side: 'us', hull: 82, sails: 74 }, consort: { name: 'Santa Clara', side: 'us', hull: 91, sails: 88 },
+	raider: { name: "Widow's Due", side: 'foe', hull: 58, sails: 69 }, brig: { name: 'Black Tern', side: 'foe', hull: 77, sails: 35 }, sloop: { name: 'Magpie', side: 'foe', hull: 100, sails: 92 } };
+const ORDER = ['sloop', 'brig', 'consort', 'raider', 'flagship'];
+// Where each hull centre stands, in stage pixels, and its size. Wide keeps the baked camera; tall is a closer arrangement for phones.
+const WIDE = { w: 1280, h: 574, sky: 215, sea: [0, 0, 1], ships: Object.fromEntries(ORDER.map(n => [n, [F[n].x + F[n].o[0] + ({ consort: 52, brig: -44, raider: -28, sloop: 8 }[n] ?? 0), F[n].y + F[n].o[1], 1]])), plates: { flagship: null, consort: [566, 228], raider: [984, 126], brig: [745, 200], sloop: [1200, 238] } };
+const TALL = { w: 360, h: 390, sky: 118, sea: [-420, -28, .68], ships: { flagship: [112, 332, .46], consort: [120, 176, .50], raider: [268, 268, .40], brig: [222, 166, .46], sloop: [328, 158, .56] }, plates: { flagship: null, consort: null, raider: [274, 122], brig: null, sloop: null } };
+let L = WIDE, S = 1, OX = 0, OY = 0, W = 0, H = 0, D = 1, target = 'raider', paused = false, still = matchMedia('(prefers-reduced-motion: reduce)').matches, clock = 0, last = 0, seaCv = document.createElement('canvas');
+
+const rnd = i => { const s = Math.sin(i * 127.1) * 43758.5; return s - Math.floor(s); };
+const pos = (n, t) => { const [x, y, k] = L.ships[n], i = ORDER.indexOf(n), a = L === TALL ? .7 : 1; return { x, y, k, dy: Math.sin(t * .95 + i * 1.9) * 3.4 * k * a, r: Math.sin(t * .72 + i * 2.3) * .016 }; };
+const at = (n, p, q) => [q.x + (p[0] - F[n].o[0]) * q.k, q.y + (p[1] - F[n].o[1]) * q.k];
+
+function layout() {
+	W = box.clientWidth; H = box.clientHeight; D = Math.min(2, devicePixelRatio || 1); cv.width = W * D; cv.height = H * D; seaCv.width = W * D; seaCv.height = H * D;
+	L = W <= 700 ? TALL : WIDE; S = Math.max(W / L.w, H / L.h); if (L === TALL) S = Math.max(W / L.w, Math.min(H / L.h, W / L.w * 1.02)); OX = (W - L.w * S) / 2; OY = L === TALL ? (H - L.h * S) / 2 : (H - L.h * S) * .5;
+	for (const b of document.querySelectorAll('.plate')) { const n = b.dataset.n, p = L.plates[n]; let x, y; if (p) { x = OX + p[0] * S; y = OY + p[1] * S; } else { b.hidden = true; continue; } b.hidden = false; x = Math.max(6, Math.min(W - b.offsetWidth - 6, x - b.offsetWidth / 2)); y = Math.max(L === TALL ? 58 : 8, y - b.offsetHeight); b.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; }
+}
+/** The painted sea, moved in thin bands: slow roll far away, wider roll near the viewer. */
+function drawSea(t) {
+	const c = seaCv.getContext('2d'), [sx, sy, sk] = L.sea, iw = 1280 * sk, k = SEA.naturalWidth / 1280, hz = 215; c.setTransform(D * S, 0, 0, D * S, D * OX, D * OY); const bot = (H - OY) / S, up = -OY / S;
+	const y0 = sy + hz * sk; c.drawImage(SEA, 0, 0, SEA.naturalWidth, hz * k, sx, sy, iw, hz * sk + .5); if (sy > up) c.drawImage(SEA, 0, 0, SEA.naturalWidth, 2, sx, up, iw, sy - up + 1);
+	for (let y = y0; y < bot;) { const f = (y - y0) / (bot - y0), h = 1.6 + f * 5, u = (y - sy) / sk, m = Math.sin(t * .8 + f * 19) * (0.6 + f * 7) + Math.sin(t * .47 + f * 41) * f * 4, v = Math.sin(t * .9 + f * 15) * (.3 + f * 4.5), src = Math.min(719 - h / sk, Math.max(hz, u + v)); c.drawImage(SEA, 0, src * k, SEA.naturalWidth, h / sk * k, sx + m - 12, y, iw + 24, h + .7); y += h; }
+}
+function drawShip(c, n, t) {
+	const q = pos(n, t), f = F[n], img = SPR[n], [x0, y0] = at(n, [0, 0], q), w = f.w * q.k, h = f.h * q.k, ks = img.naturalHeight / f.h, wx = x0, wy = y0;
+	// reflection, squeezed and broken by the bands of the sea
+	c.save(); c.globalAlpha = .20; const wl = q.y + 6 * q.k; for (let i = 0; i < 22; i++) { const yy = wl + i * 2.6 * q.k; c.drawImage(img, 0, Math.max(0, (f.o[1] - i * 9 - 8) * ks), img.naturalWidth, 8 * ks, x0 + Math.sin(t * 1.6 + i * .8) * (1 + i * .16) * 2 * q.k, yy, w, 2.7 * q.k); } c.restore();
+	// the ship: whole sprite rolls, and the canvas aloft breathes a little more than the hull
+	c.save(); c.translate(q.x, q.y + q.dy); c.rotate(q.r); const deck = f.h * .70, N = 26, sh = deck / N; for (let i = 0; i < N; i++) { const up = 1 - i / N, br = 1 + Math.sin(t * 1.5 + i * .16 + n.length) * .006 * up, sway = Math.sin(t * .72 + n.length) * up * up * 1.8 * q.k; c.drawImage(img, 0, i * sh * ks, img.naturalWidth, sh * ks + 1, -f.o[0] * q.k * br + sway, (i * sh - f.o[1]) * q.k, w * br, sh * q.k + .6); } c.drawImage(img, 0, deck * ks, img.naturalWidth, (f.h - deck) * ks, -f.o[0] * q.k, (deck - f.o[1]) * q.k, w, (f.h - deck) * q.k); c.restore();
+	// water in front of the hull, cut along the real waterline
+	const P = f.wl.map(p => { const [x, y] = at(n, p, q); return [x, y + Math.sin(t * 1.7 + x * .09) * 1.7 * q.k + Math.sin(t * 1.1 - x * .045) * 1.5 * q.k]; }).sort((a, b) => a[0] - b[0]), a = P[0], b = P[P.length - 1]; c.save(); c.beginPath(); c.moveTo(a[0] - 14, a[1] - 1); for (const p of P) c.lineTo(p[0], p[1]); c.lineTo(b[0] + 14, b[1] - 2); c.lineTo(b[0] + 14, wy + h + 14); c.lineTo(a[0] - 14, wy + h + 14); c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(seaCv, 0, 0); c.setTransform(D * S, 0, 0, D * S, D * OX, D * OY); const g = c.createLinearGradient(0, a[1] - 30 * q.k, 0, wy + h + 12); g.addColorStop(0, '#0b2630'); g.addColorStop(1, '#0b263000'); c.globalAlpha = .55; c.fillStyle = g; c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (const p of P) c.lineTo(p[0], p[1]); for (const p of [...P].reverse()) c.lineTo(p[0] + 5 * q.k, p[1] + 17 * q.k); c.fill(); c.restore();
+	// foam: short broken strokes that slide along the hull
+	const len = P.length - 1; c.save(); c.fillStyle = '#fbf5e3'; const cnt = Math.round((b[0] - a[0]) / 2.1); for (let i = 0; i < cnt; i++) { const u = i / cnt * len, k = u | 0, e = u - k, p = P[k], r = P[Math.min(len, k + 1)], z = rnd(i + n.length * 31), beat = .5 + .5 * Math.sin(t * (1.1 + z * 1.6) + i * .37), row = i % 3, x = p[0] + (r[0] - p[0]) * e + (z - .5) * 7 * q.k, y = p[1] + (r[1] - p[1]) * e + (row * 4.2 + z * 3 - .5) * q.k; c.globalAlpha = (.92 - row * .27) * (.35 + .65 * beat); c.beginPath(); c.ellipse(x, y, (3 + z * 6.5) * q.k * (1 - row * .16), (1.5 + z * 1.2) * q.k * (.5 + beat * .5), -.05, 0, 7); c.fill(); } c.restore();
+}
+function reticle(c, t) { const n = target, q = pos(n, t), f = F[n], xs = f.wl.map(p => at(n, p, q)), x = (Math.min(...xs.map(p => p[0])) + Math.max(...xs.map(p => p[0]))) / 2, y = q.y + 8 * q.k, rx = (Math.max(...xs.map(p => p[0])) - Math.min(...xs.map(p => p[0]))) * .60 + 8, ry = rx * .24; c.save(); c.lineWidth = 6.5 / S ** .3; c.strokeStyle = '#2b1a10aa'; for (const pass of [0, 1]) { if (pass) { c.strokeStyle = '#ffd978'; c.lineWidth = 3.2 / S ** .3; } for (const [a, e] of [[-.10, 1.36], [1.78, Math.PI + .10]]) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, a, e); c.stroke(); } } c.fillStyle = '#a82c1a'; c.strokeStyle = '#ffe0a0'; c.lineWidth = 1.5; for (const [dx, dy] of [[-rx, 0], [rx, 0], [0, ry]]) { c.beginPath(); c.moveTo(x + dx, y + dy - 6); c.lineTo(x + dx + 6, y + dy); c.lineTo(x + dx, y + dy + 6); c.lineTo(x + dx - 6, y + dy); c.closePath(); c.fill(); c.stroke(); } c.restore(); }
+
+// One exchange on a loop: our broadside ripples from bow to stern, then the target answers.
+const LOOP = 9.5;
+const puff = (c, x, y, r, i, a, rot = 0) => { if (a <= 0 || r <= 0) return; c.save(); c.globalAlpha = Math.min(1, a); c.translate(x, y); c.rotate(rot); c.drawImage(SMOKE, (i % 4) * 240, (i / 4 | 0) * 240, 240, 240, -r, -r, r * 2, r * 2); c.restore(); };
+function volley(c, from, to, t0, n0, t) {
+	const A = pos(from, t), B = pos(to, t), g = F[from].guns, N = g.length, dir = Math.sign(B.x - A.x) || 1; for (let i = 0; i < N; i++) {
+		const e = t - t0 - (N - 1 - i) * .13; if (e < 0) continue; const [x, y0] = at(from, g[i], A), y = y0 + A.dy, seed = n0 + i * 3, ux = dir * .86, uy = .30;
+		if (e < .14) { c.save(); c.globalCompositeOperation = 'lighter'; const r = 20 * A.k * (1 + e * 5), gr = c.createRadialGradient(x + ux * 9 * A.k, y + 3 * A.k, 0, x + ux * 9 * A.k, y + 3 * A.k, r); gr.addColorStop(0, '#fff3c0'); gr.addColorStop(.3, '#ffb040cc'); gr.addColorStop(1, '#ff6a0000'); c.fillStyle = gr; c.fillRect(x - r * 2, y - r * 2, r * 4, r * 4); c.restore(); }
+		for (let k = 0; k < 3; k++) { const s = e - k * .05, life = 4.6 + rnd(seed + k) * 1.2; if (s < 0 || s > life) continue; const go = 1 - Math.exp(-s * 2.6), d = (15 + k * 15) * go * A.k; puff(c, x + ux * d + s * 5 * A.k, y + uy * d - s * s * 1.4 * A.k - s * 3 * A.k, (8 + k * 3.5 + go * 11 + s * 5.2) * A.k, (seed + k) % 6, (1 - s / life) ** 1.1 * (.95 - k * .12), rnd(seed + k * 7) * 1.4 - .7 + s * .05); }
+		const fl = 1.15, u = e / fl, hx = B.x + (rnd(seed) - .5) * F[to].w * .42 * B.k, miss = rnd(seed + 9) < .3, hy = B.y - (miss ? -16 : 16 + rnd(seed + 4) * 30) * B.k; if (u < 1 && e > .04) { for (let k = 4; k >= 0; k--) { const v = Math.max(0, u - k * .02), bx = x + (hx - x) * v, by = y + (hy - y) * v - Math.sin(Math.PI * v) * 46 * S ** 0; c.globalAlpha = k ? .16 : 1; c.fillStyle = '#1c1310'; c.beginPath(); c.arc(bx, by, (3.3 - k * .3) * (A.k * (1 - v) + B.k * v) + .6, 0, 7); c.fill(); if (!k) { c.fillStyle = '#c9a878'; c.beginPath(); c.arc(bx - .9, by - 1, .9, 0, 7); c.fill(); } } c.globalAlpha = 1; }
+		const h = e - fl; if (h > 0 && h < 1.7) { if (miss) { const a = Math.min(1, h * 7) * (1 - h / 1.4); puff(c, hx, hy - 14 * B.k * Math.min(1, h * 4) + h * 7, (15 + h * 9) * B.k, 6 + (seed & 1), a); } else { if (h < .12) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - h / .12; c.fillStyle = '#ffc060'; c.beginPath(); c.arc(hx, hy, 9 * B.k, 0, 7); c.fill(); c.restore(); } puff(c, hx + h * 6, hy - h * 9, (7 + h * 12) * B.k, seed % 6, .8 * (1 - h / 1.7), h); c.save(); c.strokeStyle = '#6b4326'; c.lineCap = 'round'; for (let k = 0; k < 7; k++) { const an = -Math.PI * rnd(seed + k * 5), v = 34 + rnd(seed + k) * 48, px = hx + Math.cos(an) * v * h * B.k, py = hy + (Math.sin(an) * v * h + 62 * h * h) * B.k, ro = h * 9 + k; c.globalAlpha = Math.max(0, 1 - h / 1.1); c.lineWidth = 2.1 * B.k; c.beginPath(); c.moveTo(px - Math.cos(ro) * 4 * B.k, py - Math.sin(ro) * 4 * B.k); c.lineTo(px + Math.cos(ro) * 4 * B.k, py + Math.sin(ro) * 4 * B.k); c.stroke(); } c.restore(); } }
+	}
+}
+function frame(t) {
+	const c = cv.getContext('2d'), m = t % LOOP, first = t < LOOP; drawSea(t); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(seaCv, 0, 0); c.setTransform(D * S, 0, 0, D * S, D * OX, D * OY);
+	for (const n of ORDER) { drawShip(c, n, t); if (n === target) reticle(c, t); }
+	volley(c, target, 'flagship', t - m + 5.0, 40, t); volley(c, 'flagship', target, t - m + 1.0, 3, t); if (!first) { volley(c, target, 'flagship', t - m + 5.0 - LOOP, 40, t); }
+	const u = m > 2.6 && m < 9.2 ? 6 : 0, b = document.querySelector(`.plate[data-n="${target}"] .gauge`); if (b) b.style.setProperty('--v', SHIPS[target].hull - u);
+}
+function tick(now) { requestAnimationFrame(tick); if (now - last < 30) return; const d = Math.min(.05, (now - last) / 1000); last = now; if (paused || still || document.hidden) return; clock += d; frame(clock); }
+
+for (const [n, s] of Object.entries(SHIPS)) { if (n === 'flagship') continue; const b = document.createElement(s.side === 'foe' ? 'button' : 'div'); b.className = `plate ${s.side === 'foe' ? 'foe' : 'mate'}`; b.dataset.n = n; b.innerHTML = `<b>${s.name}</b><span class="gauge" style="--v:${s.hull}">Hull<i></i></span><span class="gauge s" style="--v:${s.sails}">Sails<i></i></span>`; if (s.side === 'foe') b.onclick = () => aim(n); $('plates').append(b); }
+function aim(n) { target = n; for (const b of document.querySelectorAll('.plate.foe')) { b.setAttribute('aria-pressed', b.dataset.n === n); b.querySelector('.gauge').style.setProperty('--v', SHIPS[b.dataset.n].hull); } if (L === TALL) { TALL.plates.raider = TALL.plates.brig = TALL.plates.sloop = null; TALL.plates[n] = { raider: [274, 122], brig: [214, 102], sloop: [300, 108] }[n]; layout(); } frame(clock); }
+$('pause').onclick = () => { paused = !paused; $('game').classList.toggle('paused', paused); $('pause').setAttribute('aria-pressed', paused); $('pt').textContent = paused ? 'Resume' : 'Pause'; $('pi').setAttribute('d', paused ? 'M4 1l14 10L4 21z' : 'M3 2h5v18H3zM12 2h5v18h-5z'); };
+const motion = () => { $('motion').textContent = still ? 'Start motion' : 'Stop motion'; $('motion').setAttribute('aria-pressed', still); }; $('motion').onclick = () => { still = !still; motion(); if (still) frame(clock); };
+for (const b of document.querySelectorAll('.shot')) b.onclick = () => { for (const o of document.querySelectorAll('.shot')) o.setAttribute('aria-checked', o === b); };
+cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - OX) / S, y = (e.clientY - r.top - OY) / S; for (const n of [...ORDER].reverse()) if (SHIPS[n].side === 'foe') { const [a, b] = at(n, [0, 0], pos(n, clock)), k = L.ships[n][2]; if (x > a - 8 && x < a + F[n].w * k + 8 && y > b && y < b + F[n].h * k + 14) return aim(n); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.closest('button, a')) { e.preventDefault(); $('pause').click(); } });
+addEventListener('resize', () => { layout(); frame(clock); });
+Promise.all([SEA, SMOKE, ...Object.values(SPR)].map(i => i.decode())).then(() => { clock = +(new URLSearchParams(location.search).get('t') ?? 2.0); motion(); layout(); aim(target); layout(); frame(clock); requestAnimationFrame(tick); });

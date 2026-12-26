@@ -1,0 +1,22 @@
+// French. English: captains.en.js, names and terms: docs/games/crowns-cargo/translation/GLOSSARY.fr.md
+export default {
+  'ines.first': 'Inês',
+  'thomas.first': 'Thomas',
+  'annika.first': 'Annika',
+  'marco.first': 'Marco',
+  'choose.title': 'Qui tient la plume ?',
+  'choose.better': 'Son avantage',
+  'choose.story': 'L’histoire',
+  'choose.ines.voice': '« J’ai hérité du vieux navire de mon père, et de son menton. Le menton est en meilleur état. »',
+  'choose.ines.does': 'Ses navires vont {percent} % plus vite.',
+  'choose.ines.story': 'Il y a neuf ans, son père a quitté Lisbonne et n’est pas revenu. Là-bas, personne n’aime parler de sa cargaison.',
+  'choose.thomas.voice': '« Renvoyé de la marine. Acheté un navire. Engagé huit hommes. Beau temps. »',
+  'choose.thomas.does': 'Ses canons frappent {percent} % plus fort, et son petit navire est armé et bâti comme un plus grand.',
+  'choose.thomas.story': 'Un tribunal a jugé qu’il avait quitté son poste sans ordre. Il avait un ordre. L’ordre n’était pas dans le sac quand le tribunal a ouvert le sac.',
+  'choose.annika.voice': '« L’enseigne dit De Wit & Fils. Il n’y a pas de fils. Il y a des dettes, et il y a moi. »',
+  'choose.annika.does': 'Elle paie {percent} % moins cher tout ce qu’elle achète, et dispose chez elle d’un entrepôt dès le premier jour.',
+  'choose.annika.story': 'Son père a laissé une dette de 4 000 pièces, payable à quiconque détient le papier. Elle entend savoir de qui il s’agit.',
+  'choose.marco.voice': '« Cher lecteur ! J’ai acheté un navire ! De grâce, ne le dites pas à ma mère. »',
+  'choose.marco.does': 'Il connaît les prix du jour dans tous les ports à sa portée, et voit qui attend en chemin. Il peut laisser passer un jour.',
+  'choose.marco.story': 'La femme qui l’a formé a dessiné la plus belle carte de Venise, et elle y a laissé sept blancs. Elle refuse de dire pourquoi.',
+};

@@ -1,0 +1,22 @@
+// Korean. Table captains: the choice of a captain. Names and address: docs/games/crowns-cargo/translation/GLOSSARY.ko.md
+export default {
+	'ines.first': '이네스',
+	'thomas.first': '토머스',
+	'annika.first': '아니카',
+	'marco.first': '마르코',
+	'choose.title': '누가 일지를 쓸까?',
+	'choose.better': '장점',
+	'choose.story': '이야기',
+	'choose.ines.voice': '“나한테는 아버지의 낡은 배와 아버지의 턱이 있다. 상태는 턱이 더 낫다.”',
+	'choose.ines.does': '배가 {percent}% 빠릅니다.',
+	'choose.ines.story': '구 년 전 아버지는 리스본을 떠나 돌아오지 않았다. 그곳에는 아버지의 화물 이야기를 하고 싶어 하는 사람이 없다.',
+	'choose.thomas.voice': '“해군 면직. 배 구입. 선원 8명 승선. 날씨 좋음.”',
+	'choose.thomas.does': '대포가 {percent}% 더 세고, 작은 배인데도 무장과 선체는 더 큰 배 못지않습니다.',
+	'choose.thomas.story': '법정은 그가 명령 없이 위치를 이탈했다고 판결했다. 명령은 있었다. 법정에서 행낭을 열었을 때, 그 안에 없었다.',
+	'choose.annika.voice': '“간판에는 De Wit & Son(더빗과 아들)이라고 적혀 있다. 아들은 없다. 빚이 있고, 내가 있다.”',
+	'choose.annika.does': '무엇이든 {percent}% 싸게 사고, 첫날부터 고향에 창고가 있습니다.',
+	'choose.annika.story': '아버지가 금화 4,000닢의 빚을 남겼다. 갚을 상대는 누구든 그 어음을 가진 사람이다. 아니카는 그게 누구인지 알아낼 작정이다.',
+	'choose.marco.voice': '“친애하는 독자님! 제가 배를 샀어요! 제발 저희 어머니한테는 말하지 말아 주세요.”',
+	'choose.marco.does': '갈 수 있는 모든 항구의 오늘 시세를 알고, 길목에서 누가 기다리는지 봅니다. 하루를 그냥 보낼 수도 있습니다.',
+	'choose.marco.story': '스승은 베네치아에서 제일 훌륭한 지도를 그렸고, 그 위에 일곱 자리를 하얗게 비워 두었다. 이유는 말해 주지 않는다.',
+};

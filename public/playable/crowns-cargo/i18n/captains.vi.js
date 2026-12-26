@@ -1,0 +1,20 @@
+// The choice of a captain on the title. Vietnamese.
+export default {
+	'choose.title': 'Chọn thuyền trưởng', 'choose.better': 'Sở trường', 'choose.story': 'Câu chuyện',
+	'choose.ines.voice': '“Tôi thừa hưởng con tàu cũ và cái cằm của cha. Cái cằm thì đỡ phải sửa hơn.”',
+	'choose.ines.does': 'Tàu của cô chạy nhanh hơn {percent}%.',
+	'choose.ines.story': 'Chín năm trước, cha cô rời Lisbon ra khơi và không trở về. Ở đó chẳng ai muốn nhắc tới chuyến hàng của ông.',
+	'choose.thomas.voice': '“Bị thải khỏi hải quân. Mua một con tàu. Nhận tám thủy thủ. Thời tiết tốt.”',
+	'choose.thomas.does': 'Pháo của anh bắn mạnh hơn {percent}%, và con tàu nhỏ của anh có pháo và vỏ như một chiếc lớn hơn.',
+	'choose.thomas.story': 'Tòa phán rằng anh tự ý rời vị trí khi không có lệnh. Anh có lệnh. Nhưng khi tòa mở túi ra, nó không có trong túi.',
+	'choose.annika.voice': '“Biển ghi De Wit & Son, De Wit và Con trai. Không có con trai nào. Có nợ, và có tôi.”',
+	'choose.annika.does': 'Mua gì cô cũng trả ít hơn {percent}%, và có sẵn nhà kho ở quê nhà từ ngày đầu.',
+	'choose.annika.story': 'Cha cô để lại món nợ 4.000 đồng vàng, phải trả cho bất kỳ ai cầm tờ giấy. Cô quyết tìm ra người đó là ai.',
+	'choose.marco.voice': '“Bạn đọc thân mến! Mình đã mua một con tàu! Xin đừng mách mẹ mình.”',
+	'choose.marco.does': 'Cậu biết giá hôm nay ở mọi cảng tới được, và thấy ai đang chờ dọc đường. Cậu có thể nán lại một ngày.',
+	'choose.marco.story': 'Cô giáo của cậu đã vẽ tấm hải đồ đẹp nhất Venice, và để trắng bảy chỗ. Cô không chịu nói vì sao.',
+	'ines.first': 'Inês',
+	'thomas.first': 'Thomas',
+	'annika.first': 'Annika',
+	'marco.first': 'Marco',
+};

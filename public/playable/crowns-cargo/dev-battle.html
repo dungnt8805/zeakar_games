@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Battle test page. Crowns &amp; Cargo</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="css/battle.css">
+<style>
+:root { --serif: "Palatino Linotype", Palatino, "Iowan Old Style", "Book Antiqua", "URW Palladio L", Georgia, serif; }
+html, body { margin: 0; height: 100%; background: #2c1a10; color: #fff3d6; font: 16px/1.4 Palatino, Georgia, serif; } #stage { position: fixed; inset: 0; display: none; }
+main { max-width: 640px; margin: auto; padding: 16px; } button { min-height: 44px; padding: 0 16px; font: inherit; } select { min-height: 44px; font: inherit; } label { display: inline-block; margin: 6px 12px 6px 0; } pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main id="menu"><h1>Battle test page</h1>
+	<p><label>Fight <select id="fight"><option value="first">First battle (lessons)</option><option value="sloop">One sloop</option><option value="brig">One brig</option><option value="two">Brig and sloop</option><option value="magpie">The Magpie and her escort</option><option value="duo">Fleet: two against two</option><option value="trio">Fleet: three against three</option><option value="four">Fleet: four against three</option><option value="heavy">Fleet: two large against two</option><option value="rammer">Named pirate who rams</option><option value="boarder">Named pirate with boarders</option><option value="mender">Named pirate who mends</option><option value="burner">War junk that throws fire</option><option value="grappler">Grab that throws hooks</option><option value="east">Asia: junk, grab and sloop</option><option value="alone">Asia: one ship against the grab</option></select></label>
+	<label>Guns <select id="guns"><option>6</option><option>8</option><option>10</option></select></label><label>Hull <select id="hull"><option>100</option><option>130</option><option>160</option></select></label>
+	<label><input type="checkbox" id="calm"> Reduced motion</label></p>
+	<button id="go">Fight</button><pre id="result"></pre></main>
+<div id="stage"></div>
+<!-- Address: ?fight=two&seed=7&guns=6&hull=100&sails=100&calm=1 starts at once. Nothing is saved. -->
+<script type="module">
+import { openBattle } from './screens/battle.js';
+import { audio } from './fx/audio.js';
+import { music } from './fx/music.js';
+import { mightFor } from './sys/battle.js';
+import { SHIP_TYPES } from './data/battle.js';
+import battleWords from './i18n/battle.en.js';
+import marks from './i18n/marks.en.js';
+const words = { ...marks, ...battleWords };
+const names = { me: 'Boa Viagem', plum: 'Rotten Plum', magpie: 'Magpie', penny: 'Last Penny', ram: 'Iron Margot', xe: 'Red Heron', men: 'Old Thunder', junk: 'Ten Lanterns', grab: 'Fair Warning' }, $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+const t = (key, vars = {}) => (words[key] ?? names[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+const foe = (id, sprite, level) => ({ id, nameKey: id, sprite, level });
+const FIGHTS = { first: [foe('plum', 'sloop', 1)], sloop: [foe('penny', 'sloop', 2)], brig: [foe('plum', 'brig', 2)], two: [foe('plum', 'brig', 2), foe('penny', 'sloop', 2)], magpie: [foe('magpie', 'brig', 3), foe('penny', 'sloop', 2)] };
+// name: [our ships, enemies, first lesson about the front]
+const FLEETS = {
+	duo: [['caravel', 'pinnace'], [foe('plum', 'brig', 2), foe('penny', 'sloop', 2)], true], trio: [['brigantine', 'fluyt', 'pinnace'], [foe('plum', 'raider', 2), foe('penny', 'brig', 2), foe('magpie', 'sloop', 2)]],
+	four: [['frigate', 'galleon', 'brigantine', 'fluyt'], [foe('plum', 'raider', 2), foe('magpie', 'raider', 2), foe('penny', 'brig', 2)]], heavy: [['galleon', 'frigate'], [foe('plum', 'raider', 2), foe('penny', 'brig', 2)]],
+	rammer: [['frigate', 'brigantine'], [{ ...foe('ram', 'raider', 3), manner: 'rammer' }]], boarder: [['frigate', 'brigantine'], [{ ...foe('xe', 'xebec', 3), manner: 'boarder' }]], mender: [['galleon', 'pinnace'], [{ ...foe('men', 'raider', 3), manner: 'mender' }]],
+	burner: [['frigate', 'fluyt'], [{ ...foe('junk', 'junk', 3), manner: 'burner' }], false, true], grappler: [['caravel', 'frigate', 'fluyt'], [{ ...foe('grab', 'grab', 3), manner: 'grappler' }], false, true],
+	east: [['caravel', 'caravel', 'caravel', 'frigate'], [foe('junk', 'junk', 2), foe('grab', 'grab', 2), foe('penny', 'sloop', 2)]], alone: [['caravel'], [{ ...foe('grab', 'grab', 3), manner: 'grappler' }]],
+};
+const titles = { caravel: 'Boa Viagem', pinnace: 'Swallow', fluyt: 'Patience', brigantine: 'Merry Anne', frigate: 'Resolute', galleon: 'Santa Clara' };
+function setupFor(fight, seed, guns, hull, sails) {
+	const f = FLEETS[fight]; if (!f) return { seed, player: { nameKey: 'me', sprite: 'caravel', hull, hullMax: hull, sails, sailsMax: 100, guns, repairs: 2 }, enemies: FIGHTS[fight], hintFirst: fight === 'first', onMuted: off => { window.muted = off; } };
+	const fleet = f[0].map((k, i) => ({ id: `s${i}`, name: titles[k], sprite: k, art: k === 'caravel' && fight !== 'duo' ? `caravel-${['hale', 'annika', 'marco'][i % 3]}` : undefined, hull: SHIP_TYPES[k].hull * hull / 100, hullMax: SHIP_TYPES[k].hull, sails, sailsMax: 100, guns: SHIP_TYPES[k].guns, repairs: 2 })), might = mightFor(fleet, f[1]);
+	return { seed, fleet, enemies: f[1].map(e => ({ ...e, might })), effects: {}, hintFleet: !!f[2], hintAsia: !!f[3] && !q.has('old'), onMuted: off => { window.muted = off; } };
+}
+function start(fight, seed, guns, hull, calm, sails = 100) {
+	$('stage').style.display = 'block'; $('menu').hidden = true; window.done = null; music.play('battle'); music.unlock();
+	window.battle = openBattle($('stage'), { setup: setupFor(fight, seed, guns, hull, sails), t, audio, music, reducedMotion: calm || matchMedia('(prefers-reduced-motion: reduce)').matches,
+		onEnd(result) { window.done = result; music.play(null); $('stage').style.display = 'none'; $('menu').hidden = false; $('result').textContent = JSON.stringify(result, null, 2); } });
+}
+$('go').onclick = () => start($('fight').value, crypto.getRandomValues(new Uint32Array(1))[0], +$('guns').value, +$('hull').value, $('calm').checked);
+if (Object.hasOwn({ ...FIGHTS, ...FLEETS }, q.get('fight') ?? '')) start(q.get('fight'), +(q.get('seed') ?? 1), +(q.get('guns') ?? 6), +(q.get('hull') ?? 100), q.has('calm'), +(q.get('sails') ?? 100));
+</script>
+</body>
+</html>
