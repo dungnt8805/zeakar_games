@@ -334,6 +334,14 @@ for (const locale of LOCALES) {
 }
 await pool(tasks, task => task(), 4);
 
+// ---- The API behind the reverse proxy (deploy/nginx.conf): changes from our own pages pass, those from other sites do not ----
+// The path does not exist, so 404 means that the origin check let the request through.
+for (const [from, status] of [[SITE, 404], ['https://example.com', 403], ['null', 403]] as const) await check(async () => {
+	const headers = { origin: from, 'x-forwarded-host': new URL(SITE).host, 'x-forwarded-proto': 'https' };
+	const res = await fetch(`${origin}/api/origin-check`, { method: 'POST', headers });
+	assert.equal(res.status, status, `API request from ${from}: status ${res.status}, expected ${status}`);
+});
+
 console.log(`${checks} checks: ${policies.files.length} legacy policy files, ${mediaManifest.assets.length} store images, ${expectedUrls.length} site pages, sitemaps (${wikiUrls} wiki URLs), robots/llms, translations, wiki data, wikis: ${wikiStats.sitemaps} sitemaps, ${wikiStats.pages} pages, ${wikiStats.paginated} paginated hubs, ${wikiStats.indexes} search indexes, ${wikiStats.lists} list files.`);
 if (failures.length) {
 	console.log(`\n${failures.length} failed:\n  ${failures.slice(0, 80).join('\n  ')}${failures.length > 80 ? `\n  … and ${failures.length - 80} more` : ''}`);
