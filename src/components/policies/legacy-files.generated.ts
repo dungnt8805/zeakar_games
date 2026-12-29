@@ -16,6 +16,8 @@ export const LEGACY_FILE_NAMES = new Set([
 	"sudoku_tos.html",
 	"privacy.html",
 	"tos.html",
+	"capy-tidy-privacy.html",
+	"capy-tidy-tos.html",
 	"bus-jam-privacy.html",
 	"bus-jam-tos.html",
 	"mahjong-policy.html",

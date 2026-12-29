@@ -79,6 +79,7 @@ const mediaManifest = json(join(repo, 'docs/ui-review/google-play-media-manifest
 const messages = json(join(app, 'src/site/i18n/messages.json'));
 const arcadeContent = json(join(app, 'src/site/i18n/arcade-games.json'));
 const translatedPolicies = json(join(app, 'src/site/data/privacy-translations.json')) as Record<string, { originalUrl: string; locales: Record<string, string> }>;
+const capyPolicy = json(join(app, 'src/site/data/capy-tidy-policy.json')) as { name: string; privacy: string; terms: string; icon: string };
 const arcadeIds = Object.keys(messages.en.arcade.games);
 const gameRoutes = gameIds.map(id => `/games/${id}/`);
 const arcadeRoutes = arcadeIds.map(id => `/play/${id}/`);
@@ -99,6 +100,21 @@ await pool(policies.files, async file => {
 	}
 	assert.equal(sha256(bytes), file.sha256, `Legacy file changed or missing: ${file.path}`);
 });
+
+// ---- Capy Tidy's standalone app policy URLs (public originals, shared presentation) ----
+await pool([capyPolicy.privacy, capyPolicy.terms], async path => {
+	const html = await text(path);
+	const original = readFileSync(join(repo, 'public', path), 'utf8');
+	assert.equal(stripLegacyPresentation(html), original, `Capy Tidy document differs from source: ${path}`);
+	if (!dev) {
+		assert(html.includes('milaan-policy-head:start'), `Missing policy presentation: ${path}`);
+		assert.equal(cheerio.load(html)('h1.legal-title').text(), capyPolicy.name);
+	}
+	assert(html.includes('support@lamian.dev') && html.includes('2026-12-29'), `Missing support or effective date: ${path}`);
+	const other = path === capyPolicy.privacy ? capyPolicy.terms : capyPolicy.privacy;
+	assert(cheerio.load(html)(`a[href="https://lamian.dev${other}"]`).length > 0, `Missing cross-link: ${path}`);
+});
+await check(async () => assert.equal(sha256(await get(capyPolicy.icon)), sha256(readFileSync(join(repo, 'public', capyPolicy.icon))), 'Capy Tidy policy icon changed'));
 
 // ---- App policy URLs and store media ----
 await check(() => {
@@ -310,6 +326,7 @@ for (const locale of LOCALES) {
 		const directory = await page(localizedRoute(locale, '/policies/'));
 		verifySeo(directory.$, locale, '/policies/');
 		for (const id of Object.keys(translatedPolicies)) assert(directory.$(`a[href^="${localizedRoute(locale, `/policies/${id}`)}"]`).length, `Policy not linked from directory: ${locale}/${id}`);
+		for (const path of [capyPolicy.privacy, capyPolicy.terms]) assert(directory.$(`a[href="${path}"]`).length, `Capy Tidy policy not linked from directory: ${locale}/${path}`);
 	});
 	for (const [id, policy] of Object.entries(translatedPolicies)) tasks.push(async () => {
 		assert.equal(policy.originalUrl, appPolicies[id], `Original policy URL changed: ${id}`);

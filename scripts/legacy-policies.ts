@@ -33,6 +33,7 @@ const names: Record<string, string> = { 'aster-strike': 'Aster Strike', 'blokito
 // Newer policies published straight to public/ (not legacy, so not hash-locked): same look, linked to each other.
 type Shell = { name: string; icon?: string; privacy: string; terms: string; translated?: string };
 const STANDALONE: Record<string, Shell> = {
+	'capy-tidy': JSON.parse(read(join(app, 'src/site/data/capy-tidy-policy.json'))) as Shell,
 	'bus-jam': { name: 'Bus Jam Parking', privacy: '/bus-jam-privacy.html', terms: '/bus-jam-tos.html' },
 	'mahjong': { name: 'Mahjong Solitaire', privacy: '/mahjong-policy.html', terms: '/mahjong-tos.html' },
 	'cloud-mart': { name: 'Cloud Mart: Good Sort', privacy: '/cloud-mart-policy.html', terms: '/cloud-mart-tos.html' },
