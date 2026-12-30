@@ -137,6 +137,17 @@ for (const [id, locales] of Object.entries(media)) {
 await pool([...mediaPaths], path => get(path));
 await pool(mediaManifest.assets, async asset => assert.equal(sha256(await get(asset.path)), asset.sha256, `Store image changed: ${asset.path}`));
 
+// ---- Contact-only support page (also available in regions where game pages are restricted) ----
+await check(async () => {
+	const { $ } = await page('/support.html');
+	assert.equal($('h1').text(), 'App support', 'Support page heading');
+	assert.equal($('script, iframe, form, img, video, audio, object, embed, link').length, 0, 'Support page must be self-contained');
+	const links = $('a').map((_, link) => $(link).attr('href')).get();
+	assert.equal(links.length, 4, 'Support page contact links');
+	assert.deepEqual([...new Set(links)].sort(), ['mailto:milaanmobilegames@gmail.com', 'mailto:support@lamian.dev'], 'Support page must contain only contact links');
+	assert.equal($('[lang="vi"] h2').text(), 'Hỗ trợ ứng dụng', 'Vietnamese support page');
+});
+
 // ---- Static files the old hosts needed ----
 await pool(arcadeIds, id => get(`/playable/${id}/index.html`));
 await check(async () => assert.equal((await text('/CNAME')).trim(), 'lamian.dev', 'CNAME must name lamian.dev'));
