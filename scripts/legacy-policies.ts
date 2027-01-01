@@ -34,6 +34,7 @@ const names: Record<string, string> = { 'aster-strike': 'Aster Strike', 'blokito
 type Shell = { name: string; icon?: string; privacy: string; terms: string; translated?: string };
 const STANDALONE: Record<string, Shell> = {
 	'capy-tidy': JSON.parse(read(join(app, 'src/site/data/capy-tidy-policy.json'))) as Shell,
+	'harbor-rush': JSON.parse(read(join(app, 'src/site/data/harbor-rush-policy.json'))) as Shell,
 	'bus-jam': { name: 'Bus Jam Parking', privacy: '/bus-jam-privacy.html', terms: '/bus-jam-tos.html' },
 	'mahjong': { name: 'Mahjong Solitaire', privacy: '/mahjong-policy.html', terms: '/mahjong-tos.html' },
 	'cloud-mart': { name: 'Cloud Mart: Good Sort', privacy: '/cloud-mart-policy.html', terms: '/cloud-mart-tos.html' },
