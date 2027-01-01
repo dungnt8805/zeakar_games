@@ -116,6 +116,18 @@ await pool([capyPolicy.privacy, capyPolicy.terms], async path => {
 });
 await check(async () => assert.equal(sha256(await get(capyPolicy.icon)), sha256(readFileSync(join(repo, 'public', capyPolicy.icon))), 'Capy Tidy policy icon changed'));
 
+// ---- Harbor Rush standalone policies, with matching store name and reciprocal links ----
+const harborPolicy = json(join(app, 'src/site/data/harbor-rush-policy.json')) as { name: string; privacy: string; terms: string; icon: string };
+await pool([harborPolicy.privacy, harborPolicy.terms], async path => {
+  const html = await text(path);
+  assert.equal(stripLegacyPresentation(html), readFileSync(join(repo, 'public', path), 'utf8'), `Harbor Rush document differs from source: ${path}`);
+  if (!dev) assert.equal(cheerio.load(html)('h1.legal-title').text(), harborPolicy.name);
+  assert(html.includes('support@lamian.dev') && html.includes('2027-01-01'), `Missing effective date/support: ${path}`);
+  const other = path === harborPolicy.privacy ? harborPolicy.terms : harborPolicy.privacy;
+  assert(cheerio.load(html)(`a[href="https://lamian.dev${other}"]`).length > 0, `Missing cross-link: ${path}`);
+});
+await check(async () => assert.equal(sha256(await get(harborPolicy.icon)), sha256(readFileSync(join(repo, 'public', harborPolicy.icon))), 'Harbor Rush icon differs'));
+
 // ---- App policy URLs and store media ----
 await check(() => {
 	assert.equal(Object.keys(appPolicies).length, 7, 'Expected 7 app policy URLs in games.ts');
